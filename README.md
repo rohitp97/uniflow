@@ -4,7 +4,7 @@ Voice-first bus ticketing. The passenger says where they are going in their own 
 
 Built by team Vision Quest for India Runs on Voice (Scaler × Wispr Flow).
 
-**Live:** https://bolo-ticket.vercel.app (with Sarvam speech). Allow the microphone, tap Speak and say “Silk Board ge eradu ticket”.
+**Live:** https://uniflow-ticket.vercel.app (with Sarvam speech). Allow the microphone, tap Speak and say “Silk Board ge eradu ticket”.
 
 ## Run it
 
