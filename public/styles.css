@@ -321,3 +321,10 @@ textarea:focus { outline: none; border-color: var(--go); box-shadow: 0 0 0 4px #
 .key .hint { max-width: 100%; overflow: hidden; font-size: 10.5px; font-weight: 600; line-height: 1.2; opacity: 0.85; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .key .hint:empty { display: none; }
 .key.ok.idle { filter: saturate(0.35) brightness(0.8); }
+
+/* One Back per screen, always top-left */
+.backbar { display: flex; margin: -4px 0 -2px; }
+.back-link { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; margin-left: -8px; padding: 4px 10px; border: 0; border-radius: 99px; background: transparent; color: var(--green); font: inherit; font-size: 14px; font-weight: 650; }
+.back-link:hover { background: var(--go-soft); }
+.back-link:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 1px; }
+#screen .talk-only { display: none; }

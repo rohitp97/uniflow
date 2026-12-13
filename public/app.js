@@ -50,6 +50,8 @@ function svg(markup) {
   return holder.firstElementChild;
 }
 const t = (key) => label(state.settings.screenLang, key);
+// Every screen but the start and the printed ticket has one Back, always in the top-left corner.
+const backBar = (onclick) => h('div', { class: 'backbar' }, h('button', { class: 'back-link', type: 'button', 'data-key': 'back', onclick }, '‹ ', t('back')));
 const button = (text, onclick, kind = '', key = null) => h('button', { class: `btn ${kind}`, type: 'button', onclick, ...(key && { 'data-key': key }) }, text);
 // A new screen slides in once; a redraw of the same screen (a counter tap) changes in place.
 const redraw = (...children) => screen.replaceChildren(...children.flat().filter(Boolean));
@@ -155,7 +157,7 @@ function listen({ onText = handle, back = home, keyterms = null } = {}) {
   });
   box.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); finish(box.value); } });
 
-  show(wave, h('p', { class: 'mid center' }, h('span', { class: 'rec', 'aria-hidden': 'true' }), t('listening')), note, box, meter, h('div', { class: 'grow' }),
+  show(backBar(() => { stop(); back(); }), wave, h('p', { class: 'mid center' }, h('span', { class: 'rec', 'aria-hidden': 'true' }), t('listening')), note, box, meter, h('div', { class: 'grow' }),
     h('div', { class: 'row' }, button(t('cancel'), () => { stop(); back(); }, '', 'cancel'), button(t('submit'), () => finish(box.value), 'go')));
   box.focus();
 
@@ -267,7 +269,7 @@ async function handle(transcript, heardLanguage, meta = { engine: 'sample', sttM
     return keypad(result.passengers, lang);
   }
   speak(say(lang).retry, lang, say('en').retry);
-  show(h('div', { class: 'grow' }), h('p', { class: 'small' }, `${t('heard')}: “${transcript}”`), h('p', { class: 'mid' }, say(lang).retry),
+  show(backBar(home), h('div', { class: 'grow' }), h('p', { class: 'small' }, `${t('heard')}: “${transcript}”`), h('p', { class: 'mid' }, say(lang).retry),
     lang !== state.settings.screenLang && h('p', { class: 'small' }, say(state.settings.screenLang).retry), h('div', { class: 'grow' }),
     button(t('speak'), listen, 'go'), h('div', { class: 'row' }, button(t('keypad'), () => keypad(result.passengers, lang)), button(t('cancel'), home, '', 'cancel')));
 }
@@ -296,7 +298,7 @@ function home() {
 
 function heardNothing() {
   const lang = state.settings.screenLang;
-  show(h('div', { class: 'grow' }), h('p', { class: 'big center' }, say(lang).silence), h('div', { class: 'grow' }),
+  show(backBar(home), h('div', { class: 'grow' }), h('p', { class: 'big center' }, say(lang).silence), h('div', { class: 'grow' }),
     button(t('retry'), listen, 'go'), h('div', { class: 'row' }, button(t('keypad'), () => keypad()), button(t('cancel'), home, '', 'cancel')));
 }
 
@@ -393,6 +395,11 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
       const asRequest = understand(text, state.data, state.progress, heardLanguage);
       const same = asRequest.status === 'ok' && asRequest.stopId === stop.id;
       if (!same && !['empty', 'no_match'].includes(asRequest.status)) { log('Read as a new request.'); return handle(text, heardLanguage, meta); }
+      // "Silk Board ke liye teen ticket" with Silk Board on screen: the same stop, a new count.
+      if (same && !['yes', 'no'].includes(said.kind) && asRequest.passengers.length) {
+        log('Same stop, new passengers: updated the ticket.');
+        return confirm({ ...order, passengers: asRequest.passengers }, { tapped: !asRequest.passengers.some((p) => p.type === 'ladies_free') });
+      }
     }
     if (said.kind === 'yes') {
       if (!womenTapped) { log('Yes, but the free ticket for women still needs the ✓ tap.'); return back(); }
@@ -416,6 +423,7 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
     const ticketOrder = { ...order, passengers: passengers() };
     const totalNumber = h('span', { 'aria-hidden': 'true' }, `₹${fare.total}`);
     (first ? show : redraw)(
+      backBar(() => { if (editing) { editing = false; first = true; draw(); } else home(); }),
       heardLine(order),
       h('div', { class: 'big', id: 'stop-name' }, nameFor(stop)),
       lang !== state.settings.screenLang && h('div', { class: 'small' }, stopName(stop, lang)),
@@ -429,7 +437,8 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
       h('div', { class: 'line' }, h('span', { class: 'mid' }, t('total')), h('span', { class: 'total' }, totalNumber, h('span', { class: 'sr' }, `₹${fare.total}`))),
       !womenTapped && h('p', { class: 'note' }, t('confirmWomen')),
       h('div', { class: 'grow' }),
-      !editing && navigator.onLine && voiceButton(t('sayYes'), askByVoice),
+      // The yellow Talk key asks for "haan" / "no"; the screen does not draw a button for it.
+      !editing && navigator.onLine && h('button', { class: 'btn voice talk-only', type: 'button', tabindex: '-1', 'aria-hidden': 'true', onclick: askByVoice }),
       h('div', { class: 'row' }, button(t('changeStop'), () => pickStop(ticketOrder)),
         h('button', { class: 'btn go', type: 'button', disabled: !ready, onclick: () => go(ticketOrder, fare) }, t('correct'))),
     );
@@ -479,6 +488,7 @@ function fareAnswer(order) {
   const nearBit = (l) => (order.via ? `${nearest(l).say(order.via)} ` : '');
   speak(nearBit(lang) + ask(lang).fare(stopName(stop, lang), each.adult), lang, nearBit('en') + ask('en').fare(stop.name.en, each.adult));
   show(
+    backBar(home),
     heardLine(order),
     h('div', { class: 'small' }, t('fareTitle')),
     h('div', { class: 'big' }, nameFor(stop)),
@@ -501,6 +511,7 @@ function passSale(order) {
   speak(said(lang), lang, said('en'));
   const passOrder = { ...order, pass: { type: order.passType, count: order.count, validTill: validTill.toISOString() } };
   show(
+    backBar(home),
     heardLine(order),
     h('div', { class: 'big' }, `${order.count > 1 ? `${order.count} × ` : ''}${passName(state.settings.screenLang, order.passType)}`),
     h('div', { class: 'small' }, `${t('validTill')} ${validTill.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`),
@@ -521,6 +532,7 @@ function passCheck(order) {
     home();
   };
   show(
+    backBar(home),
     heardLine(order),
     h('div', { class: 'big' }, t('passHolder')),
     h('p', { class: 'note' }, t('checkPassNote')),
@@ -533,6 +545,7 @@ function passCheck(order) {
 function choose(order) {
   const lang = order.language;
   show(
+    backBar(home),
     heardLine(order),
     h('div', { class: 'big' }, t('choose')),
     order.options.map((option) => {
@@ -557,6 +570,7 @@ function refuse(order) {
   };
   speak(message(lang), lang, message('en'));
   show(
+    backBar(home),
     heardLine(order),
     h('div', { class: 'note bad mid' }, message(lang)),
     lang !== state.settings.screenLang && h('p', { class: 'small' }, message(state.settings.screenLang)),
@@ -572,7 +586,7 @@ function keypad(passengers = [{ type: 'adult', count: 1 }], language = state.set
 }
 
 function pickStop(order) {
-  show(h('div', { class: 'mid' }, t('pick')),
+  show(backBar(() => (order.stopId ? confirm(order, { silent: true }) : home())), h('div', { class: 'mid' }, t('pick')),
     stopsAhead().map((stop) => h('button', { class: 'btn left', type: 'button', onclick: () => confirm({ ...order, stopId: stop.id, via: stop.id === order.stopId ? order.via : null }, { silent: true }) }, nameFor(stop))),
     button(t('cancel'), home, '', 'cancel'));
 }
@@ -602,6 +616,7 @@ function pay(order, fare) {
   };
   const voice = navigator.onLine && voiceButton(t('sayPaid'), () => listen({ onText: answer, back: () => pay(order, fare), keyterms: ['UPI', 'cash', 'GPay', 'PhonePe', 'nagadu', 'aaytu'] }));
   show(
+    backBar(() => (order.pass ? passSale(order) : confirm(order, { silent: true, tapped: true }))),
     h('p', { class: 'small' }, t('stepPay')),
     h('h2', { class: 'mid' }, t('payHow')),
     amountLine(fare),
@@ -616,6 +631,7 @@ function pay(order, fare) {
 
 function payUpi(order, fare) {
   show(
+    backBar(() => pay(order, fare)),
     h('p', { class: 'small' }, t('stepPay')),
     h('h2', { class: 'mid' }, t('pay')),
     svg(QR),
@@ -623,7 +639,7 @@ function payUpi(order, fare) {
     h('p', { class: 'note' }, t('notVerified')),
     h('div', { class: 'grow' }),
     button(`✓ ${t('upiReceived')}`, () => paid(order, fare, 'UPI'), 'go'),
-    h('div', { class: 'row' }, button(t('back'), () => pay(order, fare), '', 'back'), button(t('cancel'), home, '', 'cancel')),
+    button(t('cancel'), home, '', 'cancel'),
   );
 }
 
@@ -632,6 +648,7 @@ function payCash(order, fare, given = fare.total) {
   const notes = [...new Set([fare.total, ...[10, 20, 50, 100, 200, 500].filter((n) => n > fare.total)])].slice(0, 6);
   const change = given - fare.total;
   show(
+    backBar(() => pay(order, fare)),
     h('p', { class: 'small' }, t('stepPay')),
     h('h2', { class: 'mid' }, t('cashGiven')),
     h('div', { class: 'notes', role: 'group', 'aria-label': t('cashGiven') },
@@ -641,7 +658,7 @@ function payCash(order, fare, given = fare.total) {
     h('div', { class: 'line' }, h('span', { class: 'mid' }, t('returnChange')), h('span', { class: `total change${change ? ' due' : ''}` }, `₹${change}`)),
     h('div', { class: 'grow' }),
     button(`✓ ${t('cashReceived')}`, () => paid(order, fare, 'cash', { given, change }), 'go'),
-    h('div', { class: 'row' }, button(t('back'), () => pay(order, fare), '', 'back'), button(t('cancel'), home, '', 'cancel')),
+    button(t('cancel'), home, '', 'cancel'),
   );
 }
 
@@ -649,12 +666,12 @@ function payCash(order, fare, given = fare.total) {
 function paid(order, fare, paidBy, cash = null) {
   const draft = makeTicket(order, fare, paidBy, cash);
   show(
+    backBar(() => (paidBy === 'UPI' ? payUpi(order, fare) : payCash(order, fare, cash.given))),
     h('p', { class: 'mid center printed' }, svg(TICK), t('paymentConfirmed')),
     cash?.change > 0 && h('p', { class: 'note' }, `${t('giveChange')} ₹${cash.change}`),
     h('div', { class: 'preview' }, ticketNode(draft)),
     h('div', { class: 'grow' }),
     button(t('issue'), () => issue(order, fare, paidBy, cash), 'go'),
-    button(t('back'), () => (paidBy === 'UPI' ? payUpi(order, fare) : payCash(order, fare, cash.given)), '', 'back'),
   );
 }
 
@@ -778,6 +795,7 @@ function tripLog() {
   for (const ticket of state.trip) sums[ticket.paidBy] = (sums[ticket.paidBy] || 0) + ticket.total;
   const voice = state.trip.filter((ticket) => ticket.byVoice).length;
   show(
+    backBar(home),
     h('div', { class: 'mid' }, t('log')),
     h('div', { class: 'card' },
       Object.entries(sums).map(([paidBy, total]) => h('div', { class: 'line' }, paidBy, h('strong', {}, `₹${total}`))),
