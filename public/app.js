@@ -309,7 +309,7 @@ const ICONS = {
 
 // Free travel for women (Shakti in Karnataka, Mahalakshmi in Telangana) is set per route.
 // It is never issued from speech alone: the conductor taps it, and the app never guesses gender.
-function confirm(order, { silent = false, tapped = false } = {}) {
+function confirm(order, { silent = false, tapped = false, editing = false } = {}) {
   state.order = order;
   const scheme = state.data.fare.womenFree;
   const counts = Object.fromEntries(TYPES.map((type) => [type, 0]));
@@ -319,15 +319,42 @@ function confirm(order, { silent = false, tapped = false } = {}) {
   drawStrip(stop.id);
   const lang = order.language || state.settings.screenLang;
   let first = true, bumped = null, shownTotal = null;
-  const passengers =() => TYPES.filter((type) => counts[type]).map((type) => ({ type, count: counts[type] }));
+  const passengers = () => TYPES.filter((type) => counts[type]).map((type) => ({ type, count: counts[type] }));
+  // Only what was heard is shown; Modify opens all four counters. Nothing heard opens them straight away.
+  if (!passengers().length) editing = true;
   const each = Object.fromEntries(fareFor(state.data, boarding(), stop, TYPES.map((type) => ({ type, count: 1 }))).lines.map((line) => [line.type, line.each]));
   if (!silent) {
     const total = fareFor(state.data, boarding(), stop, passengers()).total;
     speak(readback(lang, stop, passengers(), total, order.via), lang, readback('en', stop, passengers(), total, order.via));
   }
 
+  const typeLabel = (type) => (type === 'adult' ? t(scheme ? 'man' : 'adult') : t({ ladies_free: 'woman', child: 'half', senior: 'senior' }[type]));
+  const tapWoman = () => h('button', { class: 'tap', type: 'button', onclick: () => { womenTapped = true; draw(); } }, `✓ ${t('tapWoman')}`);
+
+  // The compact view: one line per kind of passenger that was heard.
+  const party = () => h('ul', { class: 'party', 'aria-label': t('passengers') }, passengers().map(({ type, count }) => {
+    const waiting = type === 'ladies_free' && !womenTapped;
+    return h('li', { class: waiting ? 'pending' : '' },
+      svg(ICONS[type]),
+      h('span', { class: 'who' }, h('strong', {}, `${count} × ${typeLabel(type)}`), h('span', { class: 'price' }, `₹${each[type]} ${t('each')}`)),
+      waiting ? tapWoman() : h('span', { class: 'amount' }, `₹${each[type] * count}`));
+  }));
+
+  // While modifying, a spoken "ondu child, eradu ladies" replaces the counts; a stop name is a new request.
+  const sayPassengers = () => listen({
+    back: () => confirm({ ...order, passengers: passengers() }, { silent: true, tapped: womenTapped, editing: true }),
+    onText: (text, heardLanguage, meta) => {
+      const heard = understand(text, state.data, state.progress, heardLanguage);
+      if (!['no_match', 'empty'].includes(heard.status)) return handle(text, heardLanguage, meta);
+      const keep = { ...order, passengers: passengers() };
+      if (!heard.passengers.length) { confirm(keep, { silent: true, tapped: womenTapped, editing: true }); return noteOnScreen(`${t('heard')}: “${text}”. ${t('notAnswer')}`); }
+      const women = heard.passengers.find((p) => p.type === 'ladies_free')?.count || 0;
+      confirm({ ...order, passengers: heard.passengers }, { tapped: !women || (womenTapped && women <= counts.ladies_free), editing: true });
+    },
+  });
+
   const card = (type) => {
-    const name = type === 'adult' ? t(scheme ? 'man' : 'adult') : t({ ladies_free: 'woman', child: 'half', senior: 'senior' }[type]);
+    const name = typeLabel(type);
     const waiting = type === 'ladies_free' && counts.ladies_free && !womenTapped;
     const step = (by) => () => {
       counts[type] = Math.min(50, Math.max(0, counts[type] + by));
@@ -343,7 +370,7 @@ function confirm(order, { silent = false, tapped = false } = {}) {
         h('button', { type: 'button', 'aria-label': `${name} −`, onclick: step(-1) }, '−'),
         h('output', { class: `count${bumped === type ? ' bump' : ''}` }, String(counts[type])),
         h('button', { type: 'button', 'aria-label': `${name} +`, onclick: step(1) }, '+')),
-      waiting ? h('button', { class: 'tap', type: 'button', onclick: () => { womenTapped = true; draw(); } }, `✓ ${t('tapWoman')}`)
+      waiting ? tapWoman()
         : counts[type] > 0 && CONCESSIONS.has(type) && h('span', { class: 'tag' }, t('check')));
   };
 
@@ -391,11 +418,14 @@ function confirm(order, { silent = false, tapped = false } = {}) {
       nearNote(order, stop),
       order.corrected && h('p', { class: 'note' }, t('changed')),
       order.bigGroup && h('p', { class: 'note' }, t('bigGroup')),
-      h('div', { class: 'kpis' }, TYPES.filter((type) => type !== 'ladies_free' || scheme).map(card)),
+      editing ? h('div', { class: 'kpis' }, TYPES.filter((type) => type !== 'ladies_free' || scheme).map(card)) : party(),
+      editing
+        ? navigator.onLine && voiceButton(t('sayPassengers'), sayPassengers)
+        : button(`✎ ${t('modify')}`, () => { editing = true; first = true; draw(); screen.querySelector('.kpi button')?.focus(); }, 'modify'),
       h('div', { class: 'line' }, h('span', { class: 'mid' }, t('total')), h('span', { class: 'total' }, totalNumber, h('span', { class: 'sr' }, `₹${fare.total}`))),
       !womenTapped && h('p', { class: 'note' }, t('confirmWomen')),
       h('div', { class: 'grow' }),
-      navigator.onLine && voiceButton(t('sayYes'), askByVoice),
+      !editing && navigator.onLine && voiceButton(t('sayYes'), askByVoice),
       h('div', { class: 'row' }, button(t('changeStop'), () => pickStop(ticketOrder)),
         h('button', { class: 'btn go', type: 'button', disabled: !ready, onclick: () => go(ticketOrder, fare) }, t('correct'))),
     );
