@@ -328,3 +328,12 @@ textarea:focus { outline: none; border-color: var(--go); box-shadow: 0 0 0 4px #
 .back-link:hover { background: var(--go-soft); }
 .back-link:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 1px; }
 #screen .talk-only { display: none; }
+
+/* each recognised line carries its own − / + */
+.party li { padding: 8px 10px 8px 14px; }
+.party .who strong { font-size: 17px; }
+.party .who .tap { align-self: flex-start; margin-top: 4px; }
+.party .step { display: flex; align-items: center; gap: 6px; }
+.party .step button { width: 40px; height: 40px; border: 1.5px solid var(--hair); border-radius: 12px; background: #fff; color: var(--ink); font-size: 20px; font-weight: 600; }
+.party .step button:active { transform: scale(0.95); }
+.party .step .count { min-width: 26px; font-size: 22px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }

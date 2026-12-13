@@ -334,12 +334,24 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
   const tapWoman = () => h('button', { class: 'tap', type: 'button', onclick: () => { womenTapped = true; draw(); } }, `✓ ${t('tapWoman')}`);
 
   // The compact view: one line per kind of passenger that was heard.
+  const stepper = (type) => (by) => () => {
+    counts[type] = Math.min(50, Math.max(0, counts[type] + by));
+    bumped = type;
+    if (type === 'ladies_free') womenTapped = by > 0 || !counts.ladies_free || womenTapped;
+    if (!passengers().length) editing = true; // the last one removed: open every counter to pick again
+    draw();
+  };
   const party = () => h('ul', { class: 'party', 'aria-label': t('passengers') }, passengers().map(({ type, count }) => {
     const waiting = type === 'ladies_free' && !womenTapped;
+    const name = typeLabel(type);
+    const step = stepper(type);
     return h('li', { class: waiting ? 'pending' : '' },
       svg(ICONS[type]),
-      h('span', { class: 'who' }, h('strong', {}, `${count} × ${typeLabel(type)}`), h('span', { class: 'price' }, `₹${each[type]} ${t('each')}`)),
-      waiting ? tapWoman() : h('span', { class: 'amount' }, `₹${each[type] * count}`));
+      h('span', { class: 'who' }, h('strong', {}, name), h('span', { class: 'price' }, `₹${each[type]} ${t('each')} · ₹${each[type] * count}`), waiting && tapWoman()),
+      h('div', { class: 'step' },
+        h('button', { type: 'button', 'aria-label': `${name} −`, onclick: step(-1) }, '−'),
+        h('output', { class: `count${bumped === type ? ' bump' : ''}`, 'aria-label': `${count} ${name}` }, String(count)),
+        h('button', { type: 'button', 'aria-label': `${name} +`, onclick: step(1) }, '+')));
   }));
 
   // While modifying, a spoken "ondu child, eradu ladies" replaces the counts; a stop name is a new request.
@@ -347,6 +359,15 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
     back: () => confirm({ ...order, passengers: passengers() }, { silent: true, tapped: womenTapped, editing: true }),
     onText: (text, heardLanguage, meta) => {
       const heard = understand(text, state.data, state.progress, heardLanguage);
+      // "Madiwala" while modifying changes only the stop; "Madiwala ondu child" also changes the child count.
+      if (heard.status === 'ok' && heard.stopId) {
+        const merged = { ...counts };
+        if (heard.passengersSaid) for (const { type, count } of heard.passengers) merged[type === 'ladies_free' && !scheme ? 'adult' : type] = count;
+        const kept = TYPES.filter((type) => merged[type]).map((type) => ({ type, count: merged[type] }));
+        const women = merged.ladies_free || 0;
+        return confirm({ ...order, stopId: heard.stopId, via: heard.via, options: heard.options, transcript: text, language: heard.language, passengers: kept },
+          { tapped: !women || (womenTapped && women <= counts.ladies_free) });
+      }
       if (!['no_match', 'empty'].includes(heard.status)) return handle(text, heardLanguage, meta);
       const keep = { ...order, passengers: passengers() };
       if (!heard.passengers.length) { confirm(keep, { silent: true, tapped: womenTapped, editing: true }); return noteOnScreen(`${t('heard')}: “${text}”. ${t('notAnswer')}`); }
@@ -432,15 +453,14 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
       order.bigGroup && h('p', { class: 'note' }, t('bigGroup')),
       editing ? h('div', { class: 'kpis' }, TYPES.filter((type) => type !== 'ladies_free' || scheme).map(card)) : party(),
       editing
-        ? navigator.onLine && voiceButton(t('sayPassengers'), sayPassengers)
+        ? [navigator.onLine && voiceButton(t('sayPassengers'), sayPassengers), button(t('changeStop'), () => pickStop(ticketOrder))]
         : button(`✎ ${t('modify')}`, () => { editing = true; first = true; draw(); screen.querySelector('.kpi button')?.focus(); }, 'modify'),
       h('div', { class: 'line' }, h('span', { class: 'mid' }, t('total')), h('span', { class: 'total' }, totalNumber, h('span', { class: 'sr' }, `₹${fare.total}`))),
       !womenTapped && h('p', { class: 'note' }, t('confirmWomen')),
       h('div', { class: 'grow' }),
       // The yellow Talk key asks for "haan" / "no"; the screen does not draw a button for it.
       !editing && navigator.onLine && h('button', { class: 'btn voice talk-only', type: 'button', tabindex: '-1', 'aria-hidden': 'true', onclick: askByVoice }),
-      h('div', { class: 'row' }, button(t('changeStop'), () => pickStop(ticketOrder)),
-        h('button', { class: 'btn go', type: 'button', disabled: !ready, onclick: () => go(ticketOrder, fare) }, t('correct'))),
+      h('button', { class: 'btn go', type: 'button', disabled: !ready, onclick: () => go(ticketOrder, fare) }, t('correct')),
     );
     if (shownTotal !== null) countUp(totalNumber, shownTotal, fare.total);
     shownTotal = fare.total;

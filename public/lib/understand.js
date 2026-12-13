@@ -228,7 +228,8 @@ function interpret(transcript, data, progress, heardLanguage, trace) {
 
   const passengers = spoken.passengers.length ? spoken.passengers : [{ type: 'adult', count: 1 }];
   const people = passengers.reduce((sum, p) => sum + p.count, 0);
-  const base = { language, passengers, corrected, bigGroup: people > BIG_GROUP };
+  // passengersSaid: false when the count is the default of one, so a caller can keep counts it already has.
+  const base = { language, passengers, passengersSaid: spoken.passengers.length > 0, corrected, bigGroup: people > BIG_GROUP };
   const strongest = spoken.strongest;
   // "How much to Silk Board?" asks the fare. With a count in it, it is an order that also asks the price.
   const asking = has('question') && !spoken.passengers.length;

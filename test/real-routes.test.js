@@ -167,3 +167,9 @@ test('Wispr Flow Kannada "ಸೀನಿಯರ್ ಸಿಟಿಜನ್‌ಗಳ�
   assert.equal(b.stopId, 'konappana_agarhara');
   assert.deepEqual(b.passengers, [{ type: 'senior', count: 2 }]);
 });
+
+test('a stop said on its own is marked as having no passenger count of its own', () => {
+  const route = routes['KBS-3E'];
+  assert.equal(pick(route, 'Kudlu Gate').passengersSaid, false);
+  assert.equal(pick(route, 'Kudlu Gate ondu child').passengersSaid, true);
+});
