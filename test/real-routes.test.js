@@ -157,3 +157,13 @@ test('"PES University" is the PESCE stop on KBS-3E, never Christ University', ()
   assert.notEqual(other.status, 'ok');
   assert.ok(!(other.options || []).some((o) => /christ/i.test(o.via || '')));
 });
+
+test('Wispr Flow Kannada "ಸೀನಿಯರ್ ಸಿಟಿಜನ್‌ಗಳು" and "ಸೀನಿಯರ್‌ಗೆ" are senior tickets', () => {
+  const route = routes['KBS-3E'];
+  const a = pick(route, 'ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿಗೆ ಇಬ್ಬರು ಸೀನಿಯರ್ ಸಿಟಿಜನ್‌ಗಳು ಕುಡಿ.', 29);
+  assert.equal(a.stopId, 'electronic_city_wipro_main_gate');
+  assert.deepEqual(a.passengers, [{ type: 'senior', count: 2 }]);
+  const b = pick(route, 'ಇದು ಅಹ್ ಕೊನ್ನಪ್ಪನ ಅಗ್ರಹಾರ ಎರಡು ಟಿಕೆಟ್ ಕೊಡಿ, ಸೀನಿಯರ್‌ಗೆ.');
+  assert.equal(b.stopId, 'konappana_agarhara');
+  assert.deepEqual(b.passengers, [{ type: 'senior', count: 2 }]);
+});

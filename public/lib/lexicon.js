@@ -32,7 +32,7 @@ export const TENS = new Set([20, 30, 40]);
 const TYPES = {
   adult: { en: 'adult adults full', hi: 'bada bade vayask', kn: 'dodda doddavaru vayaskaru', ta: 'periyavar periyavanga', te: 'pedda peddavaru' },
   child: { en: 'child children kid kids half', hi: 'bachcha bachche bachchi chota aadha adha', kn: 'magu makkalu makkala makkal chikka ardha', ta: 'kuzhandai kuzhanthai pillai arai', te: 'pilla pillalu chinnari sagam' },
-  senior: { en: 'senior seniors elderly', hi: 'buzurg budha varishth', kn: 'hiriya hiriyaru hiriyara', ta: 'mudiyor muthiyor mootha', te: 'vruddhulu vruddha' },
+  senior: { en: 'senior seniors elderly siniyar siiniyar seeniyar sinior siniar', hi: 'buzurg budha varishth', kn: 'hiriya hiriyaru hiriyara', ta: 'mudiyor muthiyor mootha', te: 'vruddhulu vruddha' },
   ladies_free: { en: 'ladies lady women woman ledis lediis ladis ladees ledies lediz', hi: 'mahila aurat', kn: 'mahile mahileyaru mahileyara shakti', ta: 'pengal magalir', te: 'mahilalu' },
 };
 
@@ -64,9 +64,9 @@ const SELF = 'me i my myself main mera meri hum naanu nanna nanu naan en nenu';
 
 // Function words that carry no destination but do tell us the language.
 const FILLERS = {
-  en: 'to for the a please give me want go going near stop bus and citizen citizens free',
+  en: 'to for the a please give me want go going near stop bus and citizen citizens sitijan sitizan sitizen siitizan free',
   hi: 'ke ka ki ko se tak jaana jana hai dena dijiye mujhe humko bhaiya aur paas wala wale dedo mein kal tha yaar kya nahi',
-  kn: 'ge ige kke hogbeku hogabeku beku kodi kodu nanage naanu mattu hatra hattira anna',
+  kn: 'galu gala galige kudi ge ige kke hogbeku hogabeku beku kodi kodu nanage naanu mattu hatra hattira anna',
   ta: 'ku venum vendum kudunga kodunga poganum enakku matrum pakkathula',
   te: 'ki kavali kaavali ivvandi vellali naaku mariyu daggara',
 };
