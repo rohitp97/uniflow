@@ -8,7 +8,7 @@ const TYPES = ['adult', 'child', 'senior', 'ladies_free'];
 const CONCESSIONS = new Set(['child', 'senior', 'ladies_free']);
 const SILENCE_MS = 6000;
 const DICTATION_MS = 20000; // Wispr Flow types only after the speaker finishes
-const SETTLE_MS = 1200;
+const SETTLE_MS = 700; // Wispr Flow pastes the whole sentence at once
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 const SAMPLES = [
@@ -90,14 +90,25 @@ const post = (path, body) => api(path, { method: 'POST', headers: { 'content-typ
 /* ---------- speaking back ---------- */
 
 let playing = null;
+const voiceCache = new Map();
 async function speak(text, lang, english = text) {
   if (state.settings.mute) return;
   playing?.pause();
   window.speechSynthesis?.cancel();
   if (state.sarvam && Date.now() > (state.sarvamDownUntil || 0)) {
     try {
-      const { audio } = await post('/api/tts', { text, language: `${lang}-IN` });
-      if (audio) { playing = new Audio(`data:audio/wav;base64,${audio}`); await playing.play(); return; }
+      // A readback already heard this session ("Madivala, 2 adult, 70 rupees") plays at once.
+      const cacheKey = `${lang}|${text}`;
+      let clip = voiceCache.get(cacheKey);
+      if (!clip) {
+        const { audio, format } = await post('/api/tts', { text, language: `${lang}-IN` });
+        if (audio) {
+          clip = `data:audio/${format === 'mp3' ? 'mpeg' : 'wav'};base64,${audio}`;
+          voiceCache.set(cacheKey, clip);
+          if (voiceCache.size > 40) voiceCache.delete(voiceCache.keys().next().value);
+        }
+      }
+      if (clip) { playing = new Audio(clip); await playing.play(); return; }
     } catch (error) {
       // A refused autoplay is not a Sarvam failure; anything else rests Sarvam so the next readback is instant.
       if (error?.name !== 'NotAllowedError') state.sarvamDownUntil = Date.now() + SARVAM_REST_MS;

@@ -96,8 +96,9 @@ export function createHandler({ key = process.env.SARVAM_API_KEY || '', dailyLim
       if (typeof text !== 'string' || !text.trim() || text.length > 300) throw new HttpError(400, 'bad text');
       if (!LANGUAGES.includes(language)) throw new HttpError(400, 'bad language');
       spend();
-      const result = await sarvam('/text-to-speech', JSON.stringify({ text, language_code: language, model: 'bulbul:v3', speaker: 'shubh' }), { 'content-type': 'application/json' });
-      return { audio: result.audios?.[0] || null };
+      const result = await sarvam('/text-to-speech', JSON.stringify({ text, language_code: language, model: 'bulbul:v3', speaker: 'shubh', output_audio_codec: 'mp3' }), { 'content-type': 'application/json' });
+      // MP3 is about a third the size of WAV, so the readback arrives sooner on a phone connection.
+      return { audio: result.audios?.[0] || null, format: 'mp3' };
     },
 
     // Only for phrases the local parser could not place. It may pick from the stops we list, nothing else.
