@@ -102,6 +102,7 @@ function countPassengers(tokens, used) {
   let bareTickets = 0;
   let lastKind = null;
   let companions = 0;
+  let selfSaid = false; // "nanage", "me", "mujhe": the speaker is one of the passengers
   const unnumbered = []; // types named without a number of their own: "ladies" in "eradu ticket, ladies"
   tokens.forEach((token, i) => {
     if (used.has(i)) return;
@@ -112,6 +113,7 @@ function countPassengers(tokens, used) {
       if (next !== 'ticket' && next !== 'type') kind = 'filler';
     }
     if (kind === 'companion') { companions++; return; }
+    if (kind === 'self') selfSaid = true;
     if (kind === 'number' && lastKind === 'number' && TENS.has(pending) && value < 10) pending += value;
     else if (kind === 'number') pending = value;
     else if (kind === 'type') {
@@ -129,6 +131,15 @@ function countPassengers(tokens, used) {
   // "Eradu ticket kodi, ladies ge": one type named with no number, and a bare count, are the same
   // passengers. Two tickets for ladies, not two men and one lady.
   const named = Object.keys(counts);
+  // "Erd ticket kodi nanage, nanna paapuge": two tickets, for me and my child. The child named once is one,
+  // and the speaker is the rest, as adults.
+  if (selfSaid && bareTickets && unnumbered.length) {
+    const namedOnce = unnumbered.reduce((sum, type) => sum + (type === 'adult' ? 0 : 1), 0);
+    counts.adult = (counts.adult || 0) + Math.max(1, bareTickets - namedOnce);
+    bareTickets = 0;
+  } else if (selfSaid && !bareTickets && unnumbered.length && !counts.adult && named.every((type) => type !== 'adult')) {
+    counts.adult = 1; // "nanage mattu nanna paapuge": me and my child, no number said
+  }
   if (bareTickets && named.length === 1 && unnumbered.length === 1 && unnumbered[0] === named[0]) {
     counts[named[0]] = bareTickets;
     bareTickets = 0;

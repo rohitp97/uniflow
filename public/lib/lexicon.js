@@ -3,7 +3,7 @@ import { soundKey } from './text.js';
 // Every entry: language -> words. Languages also vote on what the passenger is speaking.
 const NUMBERS = {
   1: { en: 'one', hi: 'ek', kn: 'ondu obbaru', ta: 'onnu ondru oru', te: 'okati oka okka' },
-  2: { en: 'two', hi: 'do', kn: 'eradu erad erdu yeradu ibbaru', ta: 'rendu irandu', te: 'rendu iddaru' },
+  2: { en: 'two', hi: 'do', kn: 'eradu erad erdu erd yeradu ibbaru', ta: 'rendu irandu', te: 'rendu iddaru' },
   3: { en: 'three', hi: 'teen', kn: 'mooru muvaru', ta: 'moonu moondru', te: 'moodu mugguru' },
   4: { en: 'four', hi: 'char chaar', kn: 'nalku naalku', ta: 'naalu naangu', te: 'naalugu' },
   5: { en: 'five', hi: 'paanch panch', kn: 'aidu', ta: 'anju ainthu', te: 'aidu' },
@@ -31,7 +31,7 @@ export const TENS = new Set([20, 30, 40]);
 
 const TYPES = {
   adult: { en: 'adult adults full', hi: 'bada bade vayask', kn: 'dodda doddavaru vayaskaru', ta: 'periyavar periyavanga', te: 'pedda peddavaru' },
-  child: { en: 'child children kid kids half', hi: 'bachcha bachche bachchi chota aadha adha', kn: 'magu makkalu makkala makkal chikka ardha', ta: 'kuzhandai kuzhanthai pillai arai', te: 'pilla pillalu chinnari sagam' },
+  child: { en: 'child children kid kids half', hi: 'bachcha bachche bachchi chota aadha adha', kn: 'magu makkalu makkala makkal paapu papu paapa chikka ardha', ta: 'kuzhandai kuzhanthai pillai arai', te: 'pilla pillalu chinnari sagam' },
   senior: { en: 'senior seniors elderly siniyar siiniyar seeniyar sinior siniar', hi: 'buzurg budha varishth', kn: 'hiriya hiriyaru hiriyara', ta: 'mudiyor muthiyor mootha', te: 'vruddhulu vruddha' },
   ladies_free: { en: 'ladies lady women woman ledis lediis ladis ladees ledies lediz', hi: 'mahila aurat', kn: 'mahile mahileyaru mahileyara shakti', ta: 'pengal magalir', te: 'mahilalu' },
 };
@@ -60,7 +60,7 @@ const NEXT = 'next agla agle mundina mundhina mundina adutha aduthu taruvata';
 const LAST = 'last aakhri akhri antim kone koneya kadaisi chivari final';
 // "me and my wife" is two people. Words passengers use to address the conductor (anna, akka, amma) are left out.
 const COMPANIONS = 'wife husband friend friends colleague mother father mom dad brother sister biwi patni pati dost maa mummy papa bhai behen hendathi hendti ganda snehita snehitaru thamma thangi manaivi kanavan nanban bharya bharta snehitudu';
-const SELF = 'me i my myself main mera meri hum naanu nanna nanu naan en nenu';
+const SELF = 'me i my myself main mera meri mujhe hum naanu nanna nanu nanage nange naan en enakku nenu naaku';
 
 // Function words that carry no destination but do tell us the language.
 const FILLERS = {

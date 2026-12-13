@@ -173,3 +173,16 @@ test('a stop said on its own is marked as having no passenger count of its own',
   assert.equal(pick(route, 'Kudlu Gate').passengersSaid, false);
   assert.equal(pick(route, 'Kudlu Gate ondu child').passengersSaid, true);
 });
+
+test('"Erd ticket kodi nanage, nanna paapuge": me and my child is one adult and one child', () => {
+  const route = routes['KBS-3E'];
+  const said = (text) => pick(route, text).passengers;
+  const r = pick(route, 'ಎರ್ಡ್ ಟಿಕೆಟ್ ಕೊಡಿ ನನಗೆ, ನನ್ನ ಪಾಪುಗೆ ಮಡಿವಾಳಗೆ.');
+  assert.equal(r.stopId, 'madivala');
+  assert.deepEqual(r.passengers, [{ type: 'child', count: 1 }, { type: 'adult', count: 1 }]);
+  assert.deepEqual(said('Madiwala ondu paapu'), [{ type: 'child', count: 1 }]);
+  assert.deepEqual(said('Madiwala nanage mattu nanna paapuge'), [{ type: 'child', count: 1 }, { type: 'adult', count: 1 }]);
+  // Without "me", a bare count still belongs to the one kind named.
+  assert.deepEqual(said('Madiwala eradu ticket ladies ge'), [{ type: 'ladies_free', count: 2 }]);
+  assert.deepEqual(said('Madiwala mujhe do ticket'), [{ type: 'adult', count: 2 }]);
+});
