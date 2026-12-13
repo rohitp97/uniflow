@@ -1,8 +1,9 @@
-import { tokenize, similarity, scriptLanguage } from './text.js';
+import { tokenize, similarity, scriptLanguage, soundKey } from './text.js';
 import { classify, wordLanguage, TENS } from './lexicon.js';
 import { nearestStop, boardingIndex } from './route.js';
 
 export const CONFIDENT = 0.75;
+const OSM_FLOOR = 0.85;
 const PLACE_FLOOR = 0.62; // below this a phrase is treated as background chatter
 const TOO_CLOSE = 0.08; // two stops scoring within this are a tie the conductor must break
 const NEAR_M = 500;
@@ -15,11 +16,15 @@ const MAX_GROUP = 50;
 const GENERIC = new Set(['circle', 'junction', 'layout', 'cross', 'nagar', 'nagara', 'bridge', 'signal', 'colony', 'station', 'hospital', 'college', 'metro', 'stand', 'office', 'apartment', 'appartment', 'parking', 'temple', 'church', 'school', 'market', 'flyover', 'police', 'division', 'university', 'mall', 'road', 'main', 'gate', 'bus']);
 export const BIG_GROUP = 10; // above this the conductor is asked to check the count
 
+const gazetteers = new WeakMap();
 function gazetteer(data) {
+  if (gazetteers.has(data)) return gazetteers.get(data);
   const entries = [];
   for (const stop of data.stops) for (const alias of stop.aliases) entries.push({ alias, kind: 'stop', place: stop });
   for (const mark of data.landmarks) for (const alias of mark.aliases) entries.push({ alias, kind: 'landmark', place: mark });
   for (const other of data.offRoute) for (const alias of other.aliases) entries.push({ alias, kind: 'offRoute', place: other });
+  for (const entry of entries) { entry.target = entry.alias.replace(/ /g, ''); entry.keyLength = soundKey(entry.target).length; }
+  gazetteers.set(data, entries);
   return entries;
 }
 
@@ -37,8 +42,11 @@ function findPlaces(tokens, data) {
       if (!words.some((word) => classify(word).kind === 'word')) continue;
       const forms = [phrase];
       if (CASE_ENDING.test(phrase) && phrase.replace(CASE_ENDING, '').length >= 4) forms.push(phrase.replace(CASE_ENDING, ''));
+      const formLengths = forms.map((form) => soundKey(form).length);
       for (const entry of entries) {
-        const target = entry.alias.replace(/ /g, '');
+        // An OpenStreetMap name too much longer or shorter cannot reach its floor: skip the costly comparison.
+        if (entry.place.source === 'osm' && formLengths.every((n) => 1 - Math.abs(n - entry.keyLength) / Math.max(n, entry.keyLength) < OSM_FLOOR)) continue;
+        const target = entry.target;
         let text = Math.max(...forms.map((form) => similarity(form, target)));
         // "PES University" is not "Christ University": a shared generic word must not carry the match,
         // so the distinctive words have to sound alike too.
@@ -50,7 +58,8 @@ function findPlaces(tokens, data) {
           text = Math.min(text, Math.max(similarity(mine, theirs), similarity(phrase, target) >= 0.95 ? 1 : 0));
         }
         // One distinctive word of a longer name ("silk", "koramangala" in "Water Tank Koramangala") is a partial hit.
-        if (size === 1 && entry.alias.includes(' ')) {
+        // Not for OpenStreetMap places: among hundreds of names, one word ("city") half-matches too many.
+        if (size === 1 && entry.alias.includes(' ') && entry.place.source !== 'osm') {
           const words = entry.alias.split(' ');
           const partial = words.some((word, i) => (i === 0 ? word.length >= 4 : word.length >= 6 && !GENERIC.has(word)) && similarity(phrase, word) >= 0.85);
           if (partial) text = Math.max(text, PARTIAL);
@@ -58,6 +67,9 @@ function findPlaces(tokens, data) {
         // Short names collide easily, so they need a near-exact hit.
         if (target.length <= 4 && text < 1) continue;
         if (text < PLACE_FLOOR) continue;
+        // Hundreds of OpenStreetMap names sit near the route: one must sound nearly the same, or "Banashankari"
+        // half-matches "Banasawadi Hospital" and wins over "this bus does not go to Banashankari".
+        if (entry.place.source === 'osm' && text < OSM_FLOOR) continue;
         const key = entry.kind + ':' + (entry.place.id || entry.place.name);
         const previous = found.get(key);
         const better = !previous || text > previous.text || (text === previous.text && target.length > previous.length);

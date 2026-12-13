@@ -47,7 +47,9 @@ The machine runs on four real routes, picked in the demo panel: **KBS-3E** (Maje
 py -3 tools/gtfs_extract.py bmtc.zip demo-route.json public/data/routes KBS-3E:1 500-D:1 V-500D:1 KBS-1K:0
 ```
 
-**Data credit and licence.** Route, stop and fare data comes from [bmtc-gtfs](https://github.com/Vonter/bmtc-gtfs) by Vonter, sourced from the Namma BMTC app and made available under the [Open Database License (ODbL) 1.0](http://opendatacommons.org/licenses/odbl/1.0/). Some contents are under copyright by BMTC. The route files in `public/data/routes/` are an adapted database and are offered under the same ODbL 1.0 licence. The feed is unofficial and BMTC's own data may be inaccurate.
+**Landmarks from OpenStreetMap.** `tools/osm_landmarks.mjs` adds 560 to 720 named places per route (hospitals, colleges, temples, malls, stations, tech parks, parks and offices within walking distance of a stop, with their Kannada names) from [OpenStreetMap](https://www.openstreetmap.org/copyright), so "Jyoti Nivas college" or "Kauvery hospital" leads to the nearest stop ahead. It runs once, ahead of time; the app never looks places up live. Names shared by two far-apart places, names made only of common words, and places named like a stop are left out, and an OpenStreetMap name must sound nearly the same as what was said. Run it again with `node tools/osm_landmarks.mjs` (or `--cached` to rebuild from the saved query results).
+
+**Data credit and licence.** Route, stop and fare data comes from [bmtc-gtfs](https://github.com/Vonter/bmtc-gtfs) by Vonter, sourced from the Namma BMTC app and made available under the [Open Database License (ODbL) 1.0](http://opendatacommons.org/licenses/odbl/1.0/). Some contents are under copyright by BMTC. The route files in `public/data/routes/` are an adapted database and are offered under the same ODbL 1.0 licence. The feed is unofficial and BMTC's own data may be inaccurate. Landmark data © OpenStreetMap contributors, available under the [Open Database License (ODbL) 1.0](https://www.openstreetmap.org/copyright).
 
 `public/data/route.json` is the original hand-made demo route, kept for the parser tests.
 

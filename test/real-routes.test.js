@@ -195,3 +195,34 @@ test('"me and my wife": the wife is a woman by the word, the speaker stays an ad
   assert.deepEqual(said('Madiwala me my wife and my father'), [{ type: 'adult', count: 2 }, { type: 'ladies_free', count: 1 }]);
   assert.deepEqual(said('Madiwala me and my friend'), [{ type: 'adult', count: 2 }]);
 });
+
+test('OpenStreetMap places near the route lead to the nearest stop ahead', () => {
+  const said = (route, text) => { const r = pick(routes[route], text); return [r.status, r.stopId, r.via]; };
+  assert.deepEqual(said('KBS-3E', 'Jyoti Nivas college'), ['ok', 'hosur_road_junction', "Jyoti Nivas Women's College"]);
+  assert.deepEqual(said('KBS-3E', 'Kauvery hospital ge eradu ticket').slice(0, 2), ['ok', 'konappana_agarhara']);
+  assert.deepEqual(said('500-D', 'Bharath Electronics').slice(0, 2), ['ok', 'veeranapalya']);
+  // The Kannada name from OpenStreetMap is heard too.
+  assert.equal(pick(routes['KBS-3E'], 'ಜ್ಯೋತಿ ನಿವಾಸ ಕಾಲೇಜು').stopId, 'hosur_road_junction');
+  // Its old name: Columbia Asia hospitals became Manipal.
+  const renamed = pick(routes['500-D'], 'Columbia Asia hospital');
+  assert.equal(renamed.via || renamed.place, 'Manipal Hospital');
+});
+
+test('OpenStreetMap places never crowd out a place the bus does not go, or a bare word', () => {
+  assert.equal(pick(routes['500-D'], 'Banashankari').status, 'off_route');
+  assert.equal(pick(routes['500-D'], 'Jayanagar').status, 'off_route');
+  assert.equal(pick(routes['KBS-1K'], 'Central Silk Board').status, 'off_route');
+  assert.equal(pick(routes['KBS-1K'], 'metro').status, 'no_match');
+  assert.equal(pick(routes['500-D'], 'park').status, 'no_match');
+  for (const data of Object.values(routes)) {
+    const osm = data.landmarks.filter((m) => m.source === 'osm');
+    assert.ok(osm.length > 300, `${data.route.id} has OpenStreetMap landmarks`);
+    assert.ok(osm.every((m) => m.aliases.length && !/bengaluru urban/i.test(m.name)));
+  }
+});
+
+test('a sentence is still understood quickly with every landmark loaded', () => {
+  const start = performance.now();
+  for (const text of ['PES University two tickets', 'Electronic City senior citizen', 'Madivala ticket kodi', 'Jyoti Nivas college']) pick(routes['KBS-3E'], text);
+  assert.ok(performance.now() - start < 1500);
+});

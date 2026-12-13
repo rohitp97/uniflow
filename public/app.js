@@ -261,7 +261,8 @@ async function handle(transcript, heardLanguage, meta = { engine: 'sample', sttM
   if (state.sarvam && navigator.onLine) {
     try {
       show(h('div', { class: 'grow' }), h('div', { class: 'pulse' }), h('p', { class: 'small center' }, `${t('heard')}: “${transcript}”`), h('div', { class: 'grow' }));
-      const marks = (stop) => state.data.landmarks.filter((mark) => Math.hypot(mark.lat - stop.lat, mark.lng - stop.lng) < 0.01).map((mark) => mark.name);
+      // Hand-made landmarks come first in the file, then OpenStreetMap ones by how well known they are: keep the prompt short.
+      const marks = (stop) => state.data.landmarks.filter((mark) => Math.hypot(mark.lat - stop.lat, mark.lng - stop.lng) < 0.01).slice(0, 8).map((mark) => mark.name);
       const stops = stopsAhead().map((stop) => ({ id: stop.id, names: Object.values(stop.name), also: stop.aliases, near: marks(stop) }));
       const began = performance.now();
       const { stopIds } = await post('/api/understand', { transcript, stops });

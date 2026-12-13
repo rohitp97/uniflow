@@ -88,8 +88,12 @@ export function tokenize(text) {
 }
 
 // Collapses spelling differences that sound alike: "shanthi"/"shanti", "wala"/"vala", "mooru"/"muru".
+const soundKeys = new Map(); // place names are compared thousands of times per sentence
 export function soundKey(word) {
-  return word
+  const known = soundKeys.get(word);
+  if (known !== undefined) return known;
+  if (soundKeys.size > 20000) soundKeys.clear();
+  const key = word
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
     .replace(/chh?/g, 'C')
@@ -106,6 +110,8 @@ export function soundKey(word) {
     .replace(/oo|uu/g, 'u')
     .replace(/y$/, 'i')
     .replace(/(.)\1+/g, '$1');
+  soundKeys.set(word, key);
+  return key;
 }
 
 // Pairs an accent or a Tamil transcript often swaps cost half an edit.
