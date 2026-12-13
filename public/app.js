@@ -601,41 +601,38 @@ function payCash(order, fare, given = fare.total) {
   );
 }
 
-// Payment confirmed: nothing has printed yet, and the conductor can still step back.
+// Payment confirmed: the ticket shows on the screen before it prints, and the conductor can still step back.
 function paid(order, fare, paidBy, cash = null) {
+  const draft = makeTicket(order, fare, paidBy, cash);
   show(
     h('p', { class: 'mid center printed' }, svg(TICK), t('paymentConfirmed')),
-    amountLine(fare),
-    h('div', { class: 'card' },
-      h('div', { class: 'line' }, t('paidWith'), h('strong', {}, paidBy === 'UPI' ? 'UPI' : t('cashWord'))),
-      cash && h('div', { class: 'line' }, t('cashGiven'), h('strong', {}, `₹${cash.given}`)),
-      cash && h('div', { class: 'line' }, t('returnChange'), h('strong', {}, `₹${cash.change}`))),
     cash?.change > 0 && h('p', { class: 'note' }, `${t('giveChange')} ₹${cash.change}`),
+    h('div', { class: 'preview' }, ticketNode(draft)),
     h('div', { class: 'grow' }),
-    button(`${t('issue')}`, () => issue(order, fare, paidBy, cash), 'go'),
+    button(t('issue'), () => issue(order, fare, paidBy, cash), 'go'),
     button(t('back'), () => (paidBy === 'UPI' ? payUpi(order, fare) : payCash(order, fare, cash.given)), '', 'back'),
   );
 }
 
-const PRINT_MS = 2200;
-
-function issue(order, fare, paidBy, cash = null) {
+function makeTicket(order, fare, paidBy, cash = null) {
   const number = `${state.data.route.id}-${String(state.trip.length + 1).padStart(4, '0')}`;
   const pass = order.pass;
   const ticket = pass
     ? { number, kind: 'pass', passType: pass.type, count: pass.count, validTill: pass.validTill, from: boarding().id, total: fare.total, paidBy, byVoice: Boolean(order.transcript), time: new Date().toISOString() }
     : { number, from: boarding().id, to: order.stopId, lines: fare.lines, total: fare.total, paidBy, byVoice: Boolean(order.transcript), time: new Date().toISOString() };
-  if (cash) Object.assign(ticket, cash);
+  return cash ? { ...ticket, ...cash } : ticket;
+}
+
+function issue(order, fare, paidBy, cash = null) {
+  const ticket = makeTicket(order, fare, paidBy, cash);
   state.trip = [...state.trip, ticket];
   store('bolo.trip', state.trip);
   printTicket(ticket);
 }
 
-// The ticket feeds out of a slot at the top of the screen, line by line, and stays there until the next sale.
-// Status and buttons change in place, so the paper is not redrawn and does not print twice.
-function printTicket(ticket, { copy = false } = {}) {
+function ticketNode(ticket, { copy = false } = {}) {
   const lang = state.settings.screenLang;
-  const paper = h('div', { class: `paper${calm() ? '' : ' feed'}`, style: `--feed:${calm() ? 0 : PRINT_MS}ms` }, h('div', { class: 'ticket', role: 'img', 'aria-label': `Printed ticket ${ticket.number}, ₹${ticket.total}, ${ticket.paidBy}` },
+  return h('div', { class: 'paper' }, h('div', { class: 'ticket' },
     h('div', { class: 'tk-head' }, h('strong', {}, 'UNIFLOW · CITY BUS'), h('span', {}, copy ? 'DUPLICATE' : `No. ${ticket.number.slice(-4)}`)),
     h('div', {}, `Bus ${state.data.route.id}`),
     ticket.kind === 'pass'
@@ -644,26 +641,85 @@ function printTicket(ticket, { copy = false } = {}) {
         ticket.lines.map((line) => h('div', { class: 'tk-line' }, h('span', {}, `${line.count} × ${typeName(lang, line.type)}`), h('span', {}, `₹${line.amount}`)))],
     h('div', { class: 'tk-line tk-total' }, h('span', {}, `${t('total')} (${ticket.paidBy})`), h('span', {}, `₹${ticket.total}`)),
     h('div', { class: 'tk-foot' }, new Date(ticket.time).toLocaleString('en-IN'), h('br'), 'Demo ticket · no real fare charged')));
-  const status = h('p', { class: 'mid center printed' }, h('span', { class: 'pulse small-pulse', 'aria-hidden': 'true' }), t('printing'));
-  const actions = h('div', { class: 'actions' });
+}
+
+/* Printing: the ticket on the screen slides up into the machine, rises out of the printer slot on top,
+   then lands on the printed-tickets pile to the right of the machine. */
+const pile = document.getElementById('pile');
+const pileList = document.getElementById('pileList');
+const RISE_MS = 520, EMERGE_MS = 900, LAND_MS = 750;
+
+async function printTicket(ticket, { copy = false } = {}) {
+  // Show the ticket on screen first if this screen does not already (a voice payment, a reprint).
+  let onScreen = screen.querySelector('.preview .paper');
+  if (!onScreen) {
+    show(h('div', { class: 'preview' }, ticketNode(ticket, { copy })), h('div', { class: 'grow' }));
+    onScreen = screen.querySelector('.preview .paper');
+    if (copy) onScreen.querySelector('.tk-head span').textContent = 'DUPLICATE';
+  }
+  const status = h('p', { class: 'mid center printed', role: 'status' }, h('span', { class: 'pulse small-pulse', 'aria-hidden': 'true' }), t('printing'));
+  onScreen.closest('.preview').before(status);
+  screen.querySelectorAll('.btn').forEach((b) => { b.disabled = true; });
   machine.classList.add('printing');
+
+  const landed = h('li', {}, ticketNode(ticket, { copy }));
+  // If an animation fails, the ticket still lands: printing must never hang on a visual.
+  if (!calm()) await flyToPile(onScreen, landed).catch(() => { document.querySelector('.flyer')?.remove(); landed.style.visibility = ''; });
+  pileList.prepend(landed);
+  [...pileList.children].slice(4).forEach((old) => old.remove());
+  pile.hidden = false;
+  machine.classList.remove('printing');
+
   show(
-    h('div', { class: 'printout' }, h('div', { class: 'mouth', 'aria-hidden': 'true' }), h('div', { class: 'feed-window' }, paper)),
-    status,
     h('div', { class: 'grow' }),
-    actions,
+    h('p', { class: 'mid center printed' }, svg(TICK), t('printed')),
+    h('p', { class: 'center' }, `${t('tearOff')}${ticket.change ? ` ${t('returnChange')} ₹${ticket.change}.` : ''}`),
+    h('div', { class: 'card small' }, `${ticket.number} · ₹${ticket.total} · ${ticket.paidBy}`),
+    h('div', { class: 'grow' }),
+    button(t('nextPassenger'), home, 'go'),
+    button(t('reprint'), () => printTicket(ticket, { copy: true })),
   );
-  const shown = screen.firstElementChild;
-  setTimeout(() => {
-    machine.classList.remove('printing');
-    if (screen.firstElementChild !== shown) return;
-    status.replaceChildren(svg(TICK), t('printed'));
-    actions.replaceChildren(
-      h('p', { class: 'small center' }, `${t('tearOff')}${ticket.change ? ` ${t('returnChange')} ₹${ticket.change}.` : ''}`),
-      button(t('nextPassenger'), home, 'go'),
-      button(t('reprint'), () => printTicket(ticket, { copy: true })),
-    );
-  }, calm() ? 0 : PRINT_MS);
+}
+
+async function flyToPile(onScreen, landed) {
+  const slot = machine.querySelector('.printer .slot').getBoundingClientRect();
+  const from = onScreen.getBoundingClientRect();
+  const lcd = machine.querySelector('.lcd').getBoundingClientRect();
+
+  // 1. Up into the machine: the screen clips it as it passes the top edge.
+  await onScreen.animate([{ transform: 'none' }, { transform: `translateY(${-(from.bottom - lcd.top)}px)` }],
+    { duration: RISE_MS, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished;
+
+  // 2. Out of the printer slot: a copy rises from the slot, clipped below it, in printer-like steps.
+  pile.hidden = false;
+  pileList.prepend(landed);
+  landed.style.visibility = 'hidden';
+  const target = landed.getBoundingClientRect();
+  const flyer = h('div', { class: 'flyer', 'aria-hidden': 'true' }, landed.firstElementChild.cloneNode(true));
+  // Same width as on the pile, centred on the slot, so the paper does not change shape on the way.
+  const width = target.width;
+  const left = slot.left + (slot.width - width) / 2;
+  Object.assign(flyer.style, { left: `${left}px`, top: `${slot.top}px`, width: `${width}px` });
+  document.body.append(flyer);
+  const height = flyer.getBoundingClientRect().height;
+  const rise = Math.min(height * 0.7, Math.max(60, slot.top - 8));
+  flyer.style.top = `${slot.top - height}px`;
+  await flyer.animate([
+    { transform: `translateY(${height}px)`, clipPath: `inset(0 0 ${height}px 0)` },
+    { transform: `translateY(${height - rise}px)`, clipPath: `inset(0 0 ${height - rise}px 0)` },
+  ], { duration: EMERGE_MS, easing: 'steps(12, end)', fill: 'forwards' }).finished;
+
+  // 3. Torn off and set down on the pile to the right of the machine.
+  const dx = target.left - left;
+  const dy = target.top - (slot.top - height);
+  const scale = target.width / width;
+  await flyer.animate([
+    { transform: `translateY(${height - rise}px)`, clipPath: `inset(0 0 ${height - rise}px 0)` },
+    { transform: `translate(${dx * 0.5}px, ${height - rise - 40}px) rotate(4deg)`, clipPath: 'inset(0 0 0 0)', offset: 0.35 },
+    { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(0deg)`, clipPath: 'inset(0 0 0 0)' },
+  ], { duration: LAND_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'forwards' }).finished;
+  flyer.remove();
+  landed.style.visibility = '';
 }
 
 function tripLog() {
@@ -681,7 +737,7 @@ function tripLog() {
         : ticket.kind === 'pass' ? `${ticket.count} × ${passName(state.settings.screenLang, ticket.passType)} · ₹${ticket.total} ${ticket.paidBy}`
           : `${nameFor(stopById(ticket.from))} → ${nameFor(stopById(ticket.to))} · ₹${ticket.total} ${ticket.paidBy}`}`)),
     h('div', { class: 'grow' }),
-    h('div', { class: 'row' }, button('New trip', () => { state.trip = []; state.misheard = []; store('bolo.trip', []); store('bolo.misheard', []); tripLog(); }), button(t('done'), home, 'go')),
+    h('div', { class: 'row' }, button('New trip', () => { pileList.replaceChildren(); pile.hidden = true; state.trip = []; state.misheard = []; store('bolo.trip', []); store('bolo.misheard', []); tripLog(); }), button(t('done'), home, 'go')),
   );
 }
 
