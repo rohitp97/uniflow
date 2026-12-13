@@ -226,3 +226,13 @@ test('a sentence is still understood quickly with every landmark loaded', () => 
   for (const text of ['PES University two tickets', 'Electronic City senior citizen', 'Madivala ticket kodi', 'Jyoti Nivas college']) pick(routes['KBS-3E'], text);
   assert.ok(performance.now() - start < 1500);
 });
+
+test('"mujhe 2 ticket chahiye, senior citizen wala": the type says which ticket, so both are senior', () => {
+  const said = (text) => pick(routes['KBS-3E'], text, 29).passengers;
+  assert.deepEqual(said('भैया, मुझे ना 2 ticket चाहिए, senior citizen वाला, कुल्लू gate के लिए।'), [{ type: 'senior', count: 2 }]);
+  assert.deepEqual(said('mujhe do ticket chahiye senior wala Konappana Agrahara'), [{ type: 'senior', count: 2 }]);
+  assert.deepEqual(said('nanage eradu senior ticket Konappana Agrahara'), [{ type: 'senior', count: 2 }]);
+  assert.deepEqual(said('mujhe ek senior ticket Konappana Agrahara'), [{ type: 'senior', count: 1 }]);
+  // Someone else named as "my ..." still splits the count.
+  assert.deepEqual(said('mujhe 2 ticket chahiye, meri beti ke liye bhi, Konappana Agrahara'), [{ type: 'ladies_free', count: 1 }, { type: 'adult', count: 1 }]);
+});
