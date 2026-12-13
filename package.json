@@ -1,5 +1,5 @@
 {
-  "name": "bolo-ticket",
+  "name": "uniflow",
   "version": "1.0.0",
   "description": "Voice-first bus ticketing: the passenger says where they are going, the conductor confirms.",
   "type": "module",

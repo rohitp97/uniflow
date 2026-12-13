@@ -163,5 +163,5 @@ export function createApp(options) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3000);
-  createApp().listen(port, '0.0.0.0', () => console.log(`Bolo Ticket on http://localhost:${port} (Sarvam key ${process.env.SARVAM_API_KEY ? 'set' : 'not set'})`));
+  createApp().listen(port, '0.0.0.0', () => console.log(`Uniflow on http://localhost:${port} (Sarvam key ${process.env.SARVAM_API_KEY ? 'set' : 'not set'})`));
 }

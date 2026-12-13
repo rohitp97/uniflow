@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bolo Ticket: voice ticketing for city bus conductors</title>
+<title>Uniflow: voice ticketing for city bus conductors</title>
 <meta name="description" content="Passengers say their stop in their own language; the conductor confirms the ticket with one tap. Built for Bengaluru route K-356.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Bolo Ticket: voice ticketing for city bus conductors">
+<meta property="og:title" content="Uniflow: voice ticketing for city bus conductors">
 <meta property="og:description" content="Passengers say their stop in their own language; the conductor confirms the ticket with one tap.">
 <meta property="og:image" content="share.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -132,7 +132,7 @@
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
-    <a class="nav__logo" href="#top"><img src="favicon.svg" alt="" width="24" height="24">Bolo Ticket</a>
+    <a class="nav__logo" href="#top"><img src="favicon.svg" alt="" width="24" height="24">Uniflow</a>
     <nav class="nav__links" aria-label="Main">
       <div class="nav__item"><a class="nav__link" href="#machine">Machine</a></div>
       <div class="nav__item"><a class="nav__link" href="#features">Features</a></div>
@@ -153,13 +153,13 @@
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
         <h1 id="hero-h">Voice ticketing for city bus conductors</h1>
-        <p class="hero__lead">Passengers say their stop in Kannada, Hindi, Tamil or Telugu. Bolo Ticket finds it on the route ahead, prices the tickets and waits for the conductor&rsquo;s tap.</p>
+        <p class="hero__lead">Passengers say their stop in Kannada, Hindi, Tamil or Telugu. Uniflow finds it on the route ahead, prices the tickets and waits for the conductor&rsquo;s tap.</p>
         <div class="btn-row"><a class="btn btn--primary" href="https://bolo-ticket.vercel.app">Try the live demo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#machine">See the ticket machine</a></div>
         <p class="hero__proof">Running on route K-356, Majestic to Electronic City. A finalist at India Runs on Voice.</p>
       </div>
-      <div class="hero__art span-6 start-7" role="img" aria-label="The Bolo Ticket machine on route K-356: a passenger asked for two tickets to Silk Board, waiting for the conductor to confirm">
+      <div class="hero__art span-6 start-7" role="img" aria-label="The Uniflow machine on route K-356: a passenger asked for two tickets to Silk Board, waiting for the conductor to confirm">
         <div class="ly-piece ly-piece--main d-win" aria-hidden="true">
-          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span>Bolo Ticket · K-356</span></div>
+          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span>Uniflow · K-356</span></div>
           <div class="d-win__body">
             <div class="d-side">
               <span class="is-on"><i></i>Speak</span><span><i></i>Tickets</span><span><i></i>Route</span><span><i></i>Keypad</span><span><i></i>Trip log</span>
@@ -342,7 +342,7 @@
           <h3>Takes voice from three speech engines</h3>
           <p>Sarvam with a key, browser speech without one, or Wispr Flow typing into the box.</p>
           <div class="panel">
-            <div class="dg" data-diagram><script type="application/json">{"layout":"fanin","alt":"Speech from Sarvam, the browser or Wispr Flow goes into the Bolo Ticket parser, which gives one stop and its tickets.","sources":[{"label":"Sarvam","icon":"ui:mic","sub":"With a key"},{"label":"Chrome","icon":"logos:chrome","sub":"Browser speech"},{"label":"Edge","icon":"logos:microsoft-edge","sub":"Browser speech"},{"label":"Wispr Flow","icon":"ui:keyboard","sub":"Dictation"}],"target":{"label":"Parser","icon":"ui:languages"},"then":{"label":"Stop and tickets","icon":"ui:ticket","meta":"0.75+"}}</script></div>
+            <div class="dg" data-diagram><script type="application/json">{"layout":"fanin","alt":"Speech from Sarvam, the browser or Wispr Flow goes into the Uniflow parser, which gives one stop and its tickets.","sources":[{"label":"Sarvam","icon":"ui:mic","sub":"With a key"},{"label":"Chrome","icon":"logos:chrome","sub":"Browser speech"},{"label":"Edge","icon":"logos:microsoft-edge","sub":"Browser speech"},{"label":"Wispr Flow","icon":"ui:keyboard","sub":"Dictation"}],"target":{"label":"Parser","icon":"ui:languages"},"then":{"label":"Stop and tickets","icon":"ui:ticket","meta":"0.75+"}}</script></div>
           </div>
         </article>
       </div>
@@ -354,7 +354,7 @@
       <div class="grid">
         <div class="span-5 stack-6">
           <h2 id="languages-h">Hears Kannada, Hindi, Tamil and Telugu on one bus</h2>
-          <p class="t-lead">Passengers mix Kannada, Hindi and English in one breath. Bolo Ticket turns every script and spelling into comparable sounds, then keeps only the stop, the count and the ticket type.</p>
+          <p class="t-lead">Passengers mix Kannada, Hindi and English in one breath. Uniflow turns every script and spelling into comparable sounds, then keeps only the stop, the count and the ticket type.</p>
           <p class="lang-extra">Chatter is skipped: &ldquo;arre phone kaun utha raha tha&rdquo; never becomes a stop.<br>A change of mind counts: &ldquo;two adults, no, one adult one child&rdquo;.</p>
           <a class="link" href="https://github.com/rohitp97/bolo-ticket/blob/main/public/lib/understand.js">Read how the parser works</a>
         </div>
@@ -384,7 +384,7 @@
         <div class="faq span-6 start-7">
           <div class="faq__item"><h3>What if the voice is misheard?</h3><p>Below 0.75 confidence it never guesses: the conductor picks from up to three stops. After two misses the keypad opens.</p></div>
           <div class="faq__item"><h3>How does the passenger pay for the ticket?</h3><p>By scanning the bus&rsquo;s UPI code or in cash. The app does not verify payment; the conductor checks the passenger&rsquo;s screen.</p></div>
-          <div class="faq__item"><h3>Does it keep voice recordings?</h3><p>No. Browser speech sends audio to the browser&rsquo;s maker and Sarvam mode sends it to Sarvam. Bolo Ticket stores no audio.</p></div>
+          <div class="faq__item"><h3>Does it keep voice recordings?</h3><p>No. Browser speech sends audio to the browser&rsquo;s maker and Sarvam mode sends it to Sarvam. Uniflow stores no audio.</p></div>
           <div class="faq__item"><h3>Are the bus route and fares real?</h3><p>No. The stops follow the Hosur Road corridor, but the coordinates and fares were set by the team for the demo. They are not official BMTC data.</p></div>
           <div class="faq__item"><h3>Can I run the ticket machine myself?</h3><p>Yes. <code>docker compose up</code> starts it on port 3000 with no keys. A Sarvam key adds better recognition and spoken readback.</p></div>
         </div>
@@ -405,7 +405,7 @@
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top"><img src="favicon.svg" alt="" width="24" height="24">Bolo Ticket</a>
+          <a class="nav__logo" href="#top"><img src="favicon.svg" alt="" width="24" height="24">Uniflow</a>
           <p class="footer__lede">Bus tickets, said out loud.</p>
         </div>
         <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#machine">Machine</a></li><li><a href="#features">Features</a></li></ul></div>

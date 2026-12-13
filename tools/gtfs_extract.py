@@ -1,4 +1,4 @@
-"""Turn chosen BMTC GTFS routes into Bolo Ticket route files.
+"""Turn chosen BMTC GTFS routes into Uniflow route files.
 
 usage: extract.py <bmtc.zip> <demo-route.json> <out-dir> SHORT:DIRECTION [...]
 Each file holds the route's stops in travel order (English and Kannada names, coordinates, aliases),

@@ -1,4 +1,4 @@
-# Bolo Ticket
+# Uniflow
 
 Voice-first bus ticketing. The passenger says where they are going in their own language, the conductor confirms with one tap.
 
@@ -60,4 +60,4 @@ Copy `.env.example` to `.env` and set `SARVAM_API_KEY`. This adds speech recogni
 - Stops and fares come from an unofficial feed of the Namma BMTC app, not from BMTC directly. Concession rates (half, senior) and pass prices are illustrative.
 - Payment is not verified. The conductor checks the passenger's screen.
 - The near-field gate (Sarvam mode only) separates voices by loudness, not identity.
-- Browser speech sends audio to the browser vendor, and Sarvam mode sends it to Sarvam. Bolo Ticket stores no audio.
+- Browser speech sends audio to the browser vendor, and Sarvam mode sends it to Sarvam. Uniflow stores no audio.

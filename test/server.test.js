@@ -19,7 +19,7 @@ const reply = (body) => async () => new Response(JSON.stringify(body));
 test('main screen loads with no key', () => withApp({ key: '' }, async (url) => {
   const page = await fetch(url + '/');
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Bolo Ticket/);
+  assert.match(await page.text(), /Uniflow/);
   assert.deepEqual(await (await fetch(url + '/api/config')).json(), { sarvam: false });
 }));
 

@@ -289,7 +289,7 @@ function home() {
         svg('<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'), t('speak')))
         : h('p', { class: 'note center' }, t('offline')),
     h('div', { class: 'grow' }),
-    h('p', { class: 'small center' }, 'Speech is used only to read this request. Bolo Ticket stores no audio.'),
+    h('p', { class: 'small center' }, 'Speech is used only to read this request. Uniflow stores no audio.'),
     h('div', { class: 'row' }, ahead.length ? button(t('keypad'), () => keypad()) : null, button(`${t('log')} (${state.trip.length})`, tripLog)),
   );
 }
@@ -698,7 +698,7 @@ function drawTrace() {
           h('div', { class: 'words' }, r.words.map((w) => h('span', { class: `w ${w.kind === 'other' ? 'word' : 'place'}` }, w.token, h('small', {}, REPLY_ROLES[w.kind])))),
           h('p', {}, r.outcome))))),
       step('Fallbacks and AI', h('p', {}, events.length ? events.join(' ') : 'None needed.'))),
-    h('p', { class: 'small' }, 'Sarvam only turns speech into text and speaks the readback. Every step after hearing runs in Bolo Ticket’s own code, in the browser. The AI model is asked only when nothing matched, and only to suggest.'),
+    h('p', { class: 'small' }, 'Sarvam only turns speech into text and speaks the readback. Every step after hearing runs in Uniflow’s own code, in the browser. The AI model is asked only when nothing matched, and only to suggest.'),
   );
 }
 
