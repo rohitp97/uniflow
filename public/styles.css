@@ -314,3 +314,10 @@ textarea:focus { outline: none; border-color: var(--go); box-shadow: 0 0 0 4px #
 .party .amount { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .party .tap { padding: 8px 12px; border: 0; border-radius: 99px; background: var(--green); color: #fff; font-size: 13px; font-weight: 650; }
 .btn.modify { min-height: 44px; padding: 8px 14px; font-size: 15px; background: transparent; border-style: dashed; }
+
+/* The main action and Cancel are the machine's OK and Cancel keys, so they are not drawn on the screen. */
+#screen .btn.go, #screen [data-key=cancel] { display: none; }
+.row:not(:has(> :not(.go):not([data-key=cancel]))) { display: none; }
+.key .hint { max-width: 100%; overflow: hidden; font-size: 10.5px; font-weight: 600; line-height: 1.2; opacity: 0.85; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.key .hint:empty { display: none; }
+.key.ok.idle { filter: saturate(0.35) brightness(0.8); }

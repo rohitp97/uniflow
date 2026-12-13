@@ -269,7 +269,7 @@ async function handle(transcript, heardLanguage, meta = { engine: 'sample', sttM
   speak(say(lang).retry, lang, say('en').retry);
   show(h('div', { class: 'grow' }), h('p', { class: 'small' }, `${t('heard')}: “${transcript}”`), h('p', { class: 'mid' }, say(lang).retry),
     lang !== state.settings.screenLang && h('p', { class: 'small' }, say(state.settings.screenLang).retry), h('div', { class: 'grow' }),
-    button(t('speak'), listen, 'go'), h('div', { class: 'row' }, button(t('keypad'), () => keypad(result.passengers, lang)), button(t('cancel'), home)));
+    button(t('speak'), listen, 'go'), h('div', { class: 'row' }, button(t('keypad'), () => keypad(result.passengers, lang)), button(t('cancel'), home, '', 'cancel')));
 }
 
 /* ---------- screens ---------- */
@@ -297,7 +297,7 @@ function home() {
 function heardNothing() {
   const lang = state.settings.screenLang;
   show(h('div', { class: 'grow' }), h('p', { class: 'big center' }, say(lang).silence), h('div', { class: 'grow' }),
-    button(t('retry'), listen, 'go'), h('div', { class: 'row' }, button(t('keypad'), () => keypad()), button(t('cancel'), home)));
+    button(t('retry'), listen, 'go'), h('div', { class: 'row' }, button(t('keypad'), () => keypad()), button(t('cancel'), home, '', 'cancel')));
 }
 
 const ICONS = {
@@ -348,8 +348,12 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
       if (!['no_match', 'empty'].includes(heard.status)) return handle(text, heardLanguage, meta);
       const keep = { ...order, passengers: passengers() };
       if (!heard.passengers.length) { confirm(keep, { silent: true, tapped: womenTapped, editing: true }); return noteOnScreen(`${t('heard')}: “${text}”. ${t('notAnswer')}`); }
-      const women = heard.passengers.find((p) => p.type === 'ladies_free')?.count || 0;
-      confirm({ ...order, passengers: heard.passengers }, { tapped: !women || (womenTapped && women <= counts.ladies_free), editing: true });
+      // "Ondu child" on top of two men is two men and a child: only the kinds named change.
+      const merged = { ...counts };
+      for (const { type, count } of heard.passengers) merged[type === 'ladies_free' && !scheme ? 'adult' : type] = count;
+      const women = merged.ladies_free || 0;
+      const kept = TYPES.filter((type) => merged[type]).map((type) => ({ type, count: merged[type] }));
+      confirm({ ...order, passengers: kept }, { tapped: !women || (womenTapped && women <= counts.ladies_free), editing: true });
     },
   });
 
@@ -482,7 +486,7 @@ function fareAnswer(order) {
     h('div', { class: 'line' }, h('span', { class: 'mid' }, t('perTicket')), h('span', { class: 'total' }, `₹${each.adult}`)),
     h('div', { class: 'card small' }, `${t('half')} ₹${each.child} · ${t('senior')} ₹${each.senior}`),
     h('div', { class: 'grow' }),
-    h('div', { class: 'row' }, button(t('cancel'), home), button(t('issueTicket'), () => confirm({ ...order, status: 'ok' }, { silent: true }), 'go')),
+    h('div', { class: 'row' }, button(t('cancel'), home, '', 'cancel'), button(t('issueTicket'), () => confirm({ ...order, status: 'ok' }, { silent: true }), 'go')),
   );
 }
 
@@ -503,7 +507,7 @@ function passSale(order) {
     h('div', { class: 'line' }, h('span', { class: 'mid' }, t('total')), h('span', { class: 'total' }, `₹${total}`)),
     h('div', { class: 'row' }, Object.keys(state.data.passes).map((type) => h('button', { class: `chip${type === order.passType ? ' on' : ''}`, type: 'button', onclick: () => passSale({ ...order, passType: type }) }, passName(state.settings.screenLang, type)))),
     h('div', { class: 'grow' }),
-    h('div', { class: 'row' }, button(t('cancel'), home), button(t('correct'), () => pay(passOrder, { total }), 'go')),
+    h('div', { class: 'row' }, button(t('cancel'), home, '', 'cancel'), button(t('correct'), () => pay(passOrder, { total }), 'go')),
   );
 }
 
@@ -522,7 +526,7 @@ function passCheck(order) {
     h('p', { class: 'note' }, t('checkPassNote')),
     h('div', { class: 'grow' }),
     button(t('passValid'), record, 'go'),
-    h('div', { class: 'row' }, button(t('passInvalid'), () => keypad([{ type: 'adult', count: 1 }], lang)), button(t('cancel'), home)),
+    h('div', { class: 'row' }, button(t('passInvalid'), () => keypad([{ type: 'adult', count: 1 }], lang)), button(t('cancel'), home, '', 'cancel')),
   );
 }
 
@@ -558,7 +562,7 @@ function refuse(order) {
     lang !== state.settings.screenLang && h('p', { class: 'small' }, message(state.settings.screenLang)),
     h('div', { class: 'grow' }),
     suggestion && h('button', { class: 'btn left', type: 'button', onclick: () => confirm({ ...order, stopId: suggestion.id, via: null }) }, nameFor(suggestion), h('span', { class: 'small' }, t('suggest'))),
-    h('div', { class: 'row' }, button(t('retry'), listen, 'go'), button(t('cancel'), home)),
+    h('div', { class: 'row' }, button(t('retry'), listen, 'go'), button(t('cancel'), home, '', 'cancel')),
   );
 }
 
@@ -570,7 +574,7 @@ function keypad(passengers = [{ type: 'adult', count: 1 }], language = state.set
 function pickStop(order) {
   show(h('div', { class: 'mid' }, t('pick')),
     stopsAhead().map((stop) => h('button', { class: 'btn left', type: 'button', onclick: () => confirm({ ...order, stopId: stop.id, via: stop.id === order.stopId ? order.via : null }, { silent: true }) }, nameFor(stop))),
-    button(t('cancel'), home));
+    button(t('cancel'), home, '', 'cancel'));
 }
 
 /* ---------- payment and printing ----------
@@ -606,7 +610,7 @@ function pay(order, fare) {
       h('button', { class: 'method', type: 'button', onclick: () => payCash(order, fare) }, svg('<svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" fill="#e4f3ea" stroke="#123c2e" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="#123c2e" stroke-width="1.6"/></svg>'), h('b', {}, t('cashWord')), h('span', { class: 'small' }, t('cashHint')))),
     h('div', { class: 'grow' }),
     voice,
-    button(t('cancel'), home),
+    button(t('cancel'), home, '', 'cancel'),
   );
 }
 
@@ -619,7 +623,7 @@ function payUpi(order, fare) {
     h('p', { class: 'note' }, t('notVerified')),
     h('div', { class: 'grow' }),
     button(`✓ ${t('upiReceived')}`, () => paid(order, fare, 'UPI'), 'go'),
-    h('div', { class: 'row' }, button(t('back'), () => pay(order, fare), '', 'back'), button(t('cancel'), home)),
+    h('div', { class: 'row' }, button(t('back'), () => pay(order, fare), '', 'back'), button(t('cancel'), home, '', 'cancel')),
   );
 }
 
@@ -637,7 +641,7 @@ function payCash(order, fare, given = fare.total) {
     h('div', { class: 'line' }, h('span', { class: 'mid' }, t('returnChange')), h('span', { class: `total change${change ? ' due' : ''}` }, `₹${change}`)),
     h('div', { class: 'grow' }),
     button(`✓ ${t('cashReceived')}`, () => paid(order, fare, 'cash', { given, change }), 'go'),
-    h('div', { class: 'row' }, button(t('back'), () => pay(order, fare), '', 'back'), button(t('cancel'), home)),
+    h('div', { class: 'row' }, button(t('back'), () => pay(order, fare), '', 'back'), button(t('cancel'), home, '', 'cancel')),
   );
 }
 
@@ -1020,6 +1024,20 @@ document.querySelector('.keys').addEventListener('click', (event) => {
   if (key === 'stops') return keypad();
   if (key === 'log') return tripLog();
 });
+
+// The screen's main action and Cancel live on the machine's keys, not on the screen. OK carries a label
+// for what it will do ("Correct", "Print ticket") and dims while that action is not ready.
+const okKey = document.querySelector('[data-hw=ok]');
+const okHint = okKey.querySelector('.hint');
+function syncKeys() {
+  const go = screen.querySelector('.btn.go');
+  const action = go ? go.textContent.replace(/^✓\s*/, '').trim() : screen.querySelector('.speak') ? t('speak') : '';
+  const ready = Boolean(go ? !go.disabled : action);
+  okHint.textContent = action;
+  okKey.classList.toggle('idle', !ready);
+  okKey.setAttribute('aria-label', action ? `OK: ${action}${ready ? '' : ' (not ready)'}` : 'OK');
+}
+new MutationObserver(syncKeys).observe(screen, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
 
 const panelToggle = document.getElementById('panelToggle');
 function setPanel(open) {
