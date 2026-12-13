@@ -122,3 +122,15 @@ test('a landmark request names its nearest stop, on screen and out loud', async 
   // A stop asked for by name has no landmark, so nothing extra is said.
   assert.equal(pick(route, 'Madiwala ondu').via, null);
 });
+
+test('Wispr Flow Kannada: "erad" is two, and "ಲೇಡೀಸ್ಗೆ" (ladies + "for") is a free ladies ticket', () => {
+  const route = routes['500-D'];
+  const r = pick(route, 'ಇದು ವೀರಣ್ಣ ಪಲ್ಲೆ ಎರಡು ಕಡೆ ಲೇಡೀಸ್ಗೆ');
+  assert.equal(r.stopId, 'veeranapalya');
+  assert.deepEqual(r.passengers, [{ type: 'ladies_free', count: 2 }]);
+  assert.deepEqual(pick(route, 'Veeranapalya erad ticket').passengers, [{ type: 'adult', count: 2 }]);
+  assert.deepEqual(pick(route, 'Veeranapalya ondu ledis ticket').passengers, [{ type: 'ladies_free', count: 1 }]);
+  assert.deepEqual(pick(route, 'Veeranapalya ondu makkalige').passengers, [{ type: 'child', count: 1 }]);
+  // A place name that happens to end in "ge" or "ki" is not cut down to a passenger word.
+  assert.equal(pick(route, 'Hebbala ondu ticket').passengers[0].type, 'adult');
+});

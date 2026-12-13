@@ -3,7 +3,7 @@ import { soundKey } from './text.js';
 // Every entry: language -> words. Languages also vote on what the passenger is speaking.
 const NUMBERS = {
   1: { en: 'one', hi: 'ek', kn: 'ondu obbaru', ta: 'onnu ondru oru', te: 'okati oka okka' },
-  2: { en: 'two', hi: 'do', kn: 'eradu ibbaru', ta: 'rendu irandu', te: 'rendu iddaru' },
+  2: { en: 'two', hi: 'do', kn: 'eradu erad erdu yeradu ibbaru', ta: 'rendu irandu', te: 'rendu iddaru' },
   3: { en: 'three', hi: 'teen', kn: 'mooru muvaru', ta: 'moonu moondru', te: 'moodu mugguru' },
   4: { en: 'four', hi: 'char chaar', kn: 'nalku naalku', ta: 'naalu naangu', te: 'naalugu' },
   5: { en: 'five', hi: 'paanch panch', kn: 'aidu', ta: 'anju ainthu', te: 'aidu' },
@@ -31,9 +31,9 @@ export const TENS = new Set([20, 30, 40]);
 
 const TYPES = {
   adult: { en: 'adult adults full', hi: 'bada bade vayask', kn: 'dodda doddavaru vayaskaru', ta: 'periyavar periyavanga', te: 'pedda peddavaru' },
-  child: { en: 'child children kid kids half', hi: 'bachcha bachche bachchi chota aadha adha', kn: 'magu makkalu makkala chikka ardha', ta: 'kuzhandai kuzhanthai pillai arai', te: 'pilla pillalu chinnari sagam' },
+  child: { en: 'child children kid kids half', hi: 'bachcha bachche bachchi chota aadha adha', kn: 'magu makkalu makkala makkal chikka ardha', ta: 'kuzhandai kuzhanthai pillai arai', te: 'pilla pillalu chinnari sagam' },
   senior: { en: 'senior seniors elderly', hi: 'buzurg budha varishth', kn: 'hiriya hiriyaru hiriyara', ta: 'mudiyor muthiyor mootha', te: 'vruddhulu vruddha' },
-  ladies_free: { en: 'ladies lady women woman', hi: 'mahila aurat', kn: 'mahile mahileyaru mahileyara shakti', ta: 'pengal magalir', te: 'mahilalu' },
+  ladies_free: { en: 'ladies lady women woman ledis lediis ladis ladees ledies lediz', hi: 'mahila aurat', kn: 'mahile mahileyaru mahileyara shakti', ta: 'pengal magalir', te: 'mahilalu' },
 };
 
 const CATEGORIES = {
@@ -143,8 +143,16 @@ export function classify(token) {
   if (selves.has(key)) return { kind: 'self' };
   if (haves.has(key)) return { kind: 'have' };
   if (fillers.has(key)) return { kind: 'filler' };
+  // "ladiesge", "makkalige", "seniorku": "for" glued onto a passenger or ticket word.
+  const bare = token.replace(GLUED_FOR, '');
+  if (bare !== token && bare.length >= 3) {
+    const bareKey = soundKey(bare);
+    if (types.has(bareKey)) return { kind: 'type', value: types.get(bareKey) };
+    if (tickets.has(bareKey)) return { kind: 'ticket' };
+  }
   return { kind: 'word' };
 }
+const GLUED_FOR = /(ige|ge|ikke|kke|ukku|kku|ku|ki|ke)$/;
 
 // English ticket words appear in every Indian language, so an Indian-language word outvotes them.
 export function wordLanguage(tokens) {
