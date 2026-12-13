@@ -31,6 +31,8 @@ const state = {
 };
 const screen = document.getElementById('screen');
 const panel = document.getElementById('panel');
+const machine = document.getElementById('machine');
+const tray = document.getElementById('tray');
 
 function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -49,10 +51,12 @@ function svg(markup) {
   return holder.firstElementChild;
 }
 const t = (key) => label(state.settings.screenLang, key);
-const button = (text, onclick, kind = '') => h('button', { class: `btn ${kind}`, type: 'button', onclick }, text);
+const button = (text, onclick, kind = '', key = null) => h('button', { class: `btn ${kind}`, type: 'button', onclick, ...(key && { 'data-key': key }) }, text);
 // A new screen slides in once; a redraw of the same screen (a counter tap) changes in place.
 const redraw = (...children) => screen.replaceChildren(...children.flat().filter(Boolean));
+// Moving to any other screen tears off a printed ticket, so it never hangs over the next sale.
 const show = (...children) => {
+  if (!tray.dataset.keep) tray.replaceChildren();
   redraw(...children);
   screen.scrollTop = 0;
   screen.classList.remove('swap');
@@ -155,7 +159,7 @@ function listen({ onText = handle, back = home, keyterms = null } = {}) {
   box.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); finish(box.value); } });
 
   show(wave, h('p', { class: 'mid center' }, h('span', { class: 'rec', 'aria-hidden': 'true' }), t('listening')), note, box, meter, h('div', { class: 'grow' }),
-    h('div', { class: 'row' }, button(t('cancel'), () => { stop(); back(); }), button(t('submit'), () => finish(box.value), 'go')));
+    h('div', { class: 'row' }, button(t('cancel'), () => { stop(); back(); }, '', 'cancel'), button(t('submit'), () => finish(box.value), 'go')));
   box.focus();
 
   const waitInBox = (message) => { if (message) note.textContent = message; clearTimeout(silence); silence = setTimeout(() => finish(box.value), DICTATION_MS); };
@@ -290,7 +294,6 @@ function home() {
         : h('p', { class: 'note center' }, t('offline')),
     h('div', { class: 'grow' }),
     h('p', { class: 'small center' }, 'Speech is used only to read this request. Uniflow stores no audio.'),
-    h('div', { class: 'row' }, ahead.length ? button(t('keypad'), () => keypad()) : null, button(`${t('log')} (${state.trip.length})`, tripLog)),
   );
 }
 
@@ -422,6 +425,7 @@ const heardLine = (order) => order.transcript && h('p', { class: 'small heard' }
 
 // On a phone the panel sits below the machine; a smooth scroll there stalled mid-way, so jump straight to it.
 function showTrace() {
+  setPanel(true);
   traceSection.open = true;
   window.scrollTo({ top: traceSection.getBoundingClientRect().top + window.scrollY - 12, behavior: 'auto' });
 }
@@ -532,12 +536,24 @@ function pickStop(order) {
     button(t('cancel'), home));
 }
 
+/* ---------- payment and printing ----------
+   One sale moves through fixed steps, and each step has exactly one way forward and one way back:
+   method → (UPI: waiting for payment | cash: money tendered) → payment confirmed → printing → printed.
+   The ticket prints only after the conductor confirms the payment; a spoken "UPI aaytu" or "cash" is that confirmation. */
+
+const QR = '<svg class="qr" viewBox="0 0 21 21" aria-hidden="true"><path fill="#10201a" fill-rule="evenodd" d="M0 0h7v7H0zm1 1v5h5V1zm1 1h3v3H2zM14 0h7v7h-7zm1 1v5h5V1zm1 1h3v3h-3zM0 14h7v7H0zm1 1v5h5v-5zm1 1h3v3H2zM9 1h2v3H9zm1 5h3v2h-3zM1 9h3v2H1zm5 0h2v3H6zm4 1h2v2h-2zm4-1h3v1h-3zm5 1h2v3h-2zM9 14h2v2H9zm4-1h2v3h-2zm3 3h3v2h-3zm-6 2h3v3h-3zm9 1h2v2h-2z"/></svg>';
+const TICK = '<svg class="tick" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0b7a4b"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const amountLine = (fare) => h('div', { class: 'line' }, h('span', { class: 'mid' }, t('total')), h('span', { class: 'total' }, `₹${fare.total}`));
+
 // The conductor says how it was paid: "UPI aaytu", "GPay done", "cash", "nagadu".
 function pay(order, fare) {
   const answer = (text, heardLanguage, meta) => {
     const said = reply(text);
     const log = (outcome) => noteReply('Payment screen', text, meta, said, outcome);
-    if (said.kind === 'upi' || said.kind === 'cash') { log(`Paid by ${said.kind === 'upi' ? 'UPI' : 'cash'}: ticket printed.`); return issue(order, fare, said.kind === 'upi' ? 'UPI' : 'cash'); }
+    if (said.kind === 'upi' || said.kind === 'cash') {
+      log(`Paid by ${said.kind === 'upi' ? 'UPI' : 'cash'}: payment confirmed by voice, ticket printed.`);
+      return issue(order, fare, said.kind === 'upi' ? 'UPI' : 'cash');
+    }
     if (said.kind === 'no') { log('No: the sale was cancelled.'); return home(); }
     log('Not UPI or cash: stayed on this screen.');
     pay(order, fare);
@@ -545,41 +561,111 @@ function pay(order, fare) {
   };
   const voice = navigator.onLine && voiceButton(t('sayPaid'), () => listen({ onText: answer, back: () => pay(order, fare), keyterms: ['UPI', 'cash', 'GPay', 'PhonePe', 'nagadu', 'aaytu'] }));
   show(
-    h('p', { class: 'mid center' }, t('pay')),
-    svg('<svg class="qr" viewBox="0 0 21 21" aria-hidden="true"><path fill="#10201a" fill-rule="evenodd" d="M0 0h7v7H0zm1 1v5h5V1zm1 1h3v3H2zM14 0h7v7h-7zm1 1v5h5V1zm1 1h3v3h-3zM0 14h7v7H0zm1 1v5h5v-5zm1 1h3v3H2zM9 1h2v3H9zm1 5h3v2h-3zM1 9h3v2H1zm5 0h2v3H6zm4 1h2v2h-2zm4-1h3v1h-3zm5 1h2v3h-2zM9 14h2v2H9zm4-1h2v3h-2zm3 3h3v2h-3zm-6 2h3v3h-3zm9 1h2v2h-2z"/></svg>'),
-    h('div', { class: 'total center' }, `₹${fare.total}`),
-    h('p', { class: 'note' }, t('notVerified')),
+    h('p', { class: 'small' }, t('stepPay')),
+    h('h2', { class: 'mid' }, t('payHow')),
+    amountLine(fare),
+    h('div', { class: 'methods' },
+      h('button', { class: 'method', type: 'button', onclick: () => payUpi(order, fare) }, svg(QR), h('b', {}, 'UPI'), h('span', { class: 'small' }, t('upiHint'))),
+      h('button', { class: 'method', type: 'button', onclick: () => payCash(order, fare) }, svg('<svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" fill="#e4f3ea" stroke="#123c2e" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="#123c2e" stroke-width="1.6"/></svg>'), h('b', {}, t('cashWord')), h('span', { class: 'small' }, t('cashHint')))),
     h('div', { class: 'grow' }),
     voice,
-    button(t('upi'), () => issue(order, fare, 'UPI'), 'go'),
-    h('div', { class: 'row' }, button(t('cash'), () => issue(order, fare, 'cash')), button(t('cancel'), home)),
+    button(t('cancel'), home),
   );
 }
 
-function issue(order, fare, paidBy) {
+function payUpi(order, fare) {
+  show(
+    h('p', { class: 'small' }, t('stepPay')),
+    h('h2', { class: 'mid' }, t('pay')),
+    svg(QR),
+    h('div', { class: 'total center' }, `₹${fare.total}`),
+    h('p', { class: 'note' }, t('notVerified')),
+    h('div', { class: 'grow' }),
+    button(`✓ ${t('upiReceived')}`, () => paid(order, fare, 'UPI'), 'go'),
+    h('div', { class: 'row' }, button(t('back'), () => pay(order, fare), '', 'back'), button(t('cancel'), home)),
+  );
+}
+
+// Cash: the conductor picks what the passenger handed over and the machine works out the change.
+function payCash(order, fare, given = fare.total) {
+  const notes = [...new Set([fare.total, ...[10, 20, 50, 100, 200, 500].filter((n) => n > fare.total)])].slice(0, 6);
+  const change = given - fare.total;
+  show(
+    h('p', { class: 'small' }, t('stepPay')),
+    h('h2', { class: 'mid' }, t('cashGiven')),
+    h('div', { class: 'notes', role: 'group', 'aria-label': t('cashGiven') },
+      notes.map((n) => h('button', { class: `chip note-chip${n === given ? ' on' : ''}`, type: 'button', 'aria-pressed': String(n === given), onclick: () => payCash(order, fare, n) },
+        n === fare.total ? `${t('exact')} ₹${n}` : `₹${n}`))),
+    amountLine(fare),
+    h('div', { class: 'line' }, h('span', { class: 'mid' }, t('returnChange')), h('span', { class: `total change${change ? ' due' : ''}` }, `₹${change}`)),
+    h('div', { class: 'grow' }),
+    button(`✓ ${t('cashReceived')}`, () => paid(order, fare, 'cash', { given, change }), 'go'),
+    h('div', { class: 'row' }, button(t('back'), () => pay(order, fare), '', 'back'), button(t('cancel'), home)),
+  );
+}
+
+// Payment confirmed: nothing has printed yet, and the conductor can still step back.
+function paid(order, fare, paidBy, cash = null) {
+  show(
+    h('p', { class: 'mid center printed' }, svg(TICK), t('paymentConfirmed')),
+    amountLine(fare),
+    h('div', { class: 'card' },
+      h('div', { class: 'line' }, t('paidWith'), h('strong', {}, paidBy === 'UPI' ? 'UPI' : t('cashWord'))),
+      cash && h('div', { class: 'line' }, t('cashGiven'), h('strong', {}, `₹${cash.given}`)),
+      cash && h('div', { class: 'line' }, t('returnChange'), h('strong', {}, `₹${cash.change}`))),
+    cash?.change > 0 && h('p', { class: 'note' }, `${t('giveChange')} ₹${cash.change}`),
+    h('div', { class: 'grow' }),
+    button(`${t('issue')}`, () => issue(order, fare, paidBy, cash), 'go'),
+    button(t('back'), () => (paidBy === 'UPI' ? payUpi(order, fare) : payCash(order, fare, cash.given)), '', 'back'),
+  );
+}
+
+const PRINT_MS = 1400;
+
+function issue(order, fare, paidBy, cash = null) {
   const number = `${state.data.route.id}-${String(state.trip.length + 1).padStart(4, '0')}`;
   const pass = order.pass;
   const ticket = pass
     ? { number, kind: 'pass', passType: pass.type, count: pass.count, validTill: pass.validTill, from: boarding().id, total: fare.total, paidBy, byVoice: Boolean(order.transcript), time: new Date().toISOString() }
     : { number, from: boarding().id, to: order.stopId, lines: fare.lines, total: fare.total, paidBy, byVoice: Boolean(order.transcript), time: new Date().toISOString() };
+  if (cash) Object.assign(ticket, cash);
   state.trip = [...state.trip, ticket];
   store('bolo.trip', state.trip);
-  const done = button(t('done'), home, 'go');
-  done.append(h('span', { class: 'countdown', 'aria-hidden': 'true' }));
-  show(
-    h('p', { class: 'mid center printed' }, svg('<svg class="tick" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0b7a4b"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'), t('printed')),
-    h('div', { class: 'slot', 'aria-hidden': 'true' }),
-    h('div', { class: 'paper print' }, h('div', { class: 'ticket' },
-      h('strong', {}, `Bus ${state.data.route.id} · ${number.slice(-4)}`), h('br'),
-      pass
-        ? [`${ticket.count} × ${passName(state.settings.screenLang, ticket.passType)}`, h('br'), `${t('validTill')} ${new Date(ticket.validTill).toLocaleString('en-IN')}`, h('br')]
-        : [`${nameFor(stopById(ticket.from))} → ${nameFor(stopById(ticket.to))}`, h('br'),
-          ticket.lines.map((line) => [`${line.count} ${typeName(state.settings.screenLang, line.type)}  ₹${line.amount}`, h('br')])],
-      h('strong', {}, `${t('total')} ₹${ticket.total} (${paidBy})`), h('br'), new Date(ticket.time).toLocaleString('en-IN'))),
-    h('p', { class: 'small center' }, 'Demo ticket. No real fare was charged.'),
-    h('div', { class: 'grow' }), done);
+  printTicket(ticket);
+}
+
+// The paper comes out of the printer at the top of the machine; the screen says what is happening meanwhile.
+function printTicket(ticket, { copy = false } = {}) {
+  const lang = state.settings.screenLang;
+  const paper = h('div', { class: `paper${calm() ? '' : ' feed'}` }, h('div', { class: 'ticket' },
+    h('div', { class: 'tk-head' }, h('strong', {}, 'UNIFLOW · CITY BUS'), h('span', {}, copy ? 'DUPLICATE' : `No. ${ticket.number.slice(-4)}`)),
+    h('div', {}, `Bus ${state.data.route.id}`),
+    ticket.kind === 'pass'
+      ? [h('div', { class: 'tk-big' }, `${ticket.count} × ${passName(lang, ticket.passType)}`), h('div', {}, `${t('validTill')} ${new Date(ticket.validTill).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)]
+      : [h('div', { class: 'tk-big' }, `${nameFor(stopById(ticket.from))} → ${nameFor(stopById(ticket.to))}`),
+        ticket.lines.map((line) => h('div', { class: 'tk-line' }, h('span', {}, `${line.count} × ${typeName(lang, line.type)}`), h('span', {}, `₹${line.amount}`)))],
+    h('div', { class: 'tk-line tk-total' }, h('span', {}, `${t('total')} (${ticket.paidBy})`), h('span', {}, `₹${ticket.total}`)),
+    h('div', { class: 'tk-foot' }, new Date(ticket.time).toLocaleString('en-IN'), h('br'), 'Demo ticket · no real fare charged')));
+  tray.replaceChildren(paper);
+  tray.dataset.keep = '1';
+  machine.classList.add('printing');
+
+  show(h('div', { class: 'grow' }), h('div', { class: 'pulse' }), h('p', { class: 'mid center' }, t('printing')), h('div', { class: 'grow' }));
   const shown = screen.firstElementChild;
-  setTimeout(() => { if (screen.firstElementChild === shown) home(); }, 3000);
+  setTimeout(() => {
+    machine.classList.remove('printing');
+    if (screen.firstElementChild !== shown) { delete tray.dataset.keep; return; }
+    // The paper hangs over the top of the screen, so everything the conductor needs sits below it.
+    show(
+      h('div', { class: 'grow' }),
+      h('p', { class: 'mid center printed' }, svg(TICK), t('printed')),
+      h('p', { class: 'center' }, t('tearOff')),
+      h('div', { class: 'card small' }, `${ticket.number} · ₹${ticket.total} · ${ticket.paidBy}${ticket.change ? ` · ${t('returnChange')} ₹${ticket.change}` : ''}`),
+      button(t('nextPassenger'), home, 'go'),
+      button(t('reprint'), () => printTicket(ticket, { copy: true })),
+    );
+    delete tray.dataset.keep;
+  }, calm() ? 200 : PRINT_MS);
 }
 
 function tripLog() {
@@ -627,7 +713,16 @@ function drawStrip(destination = state.order?.stopId ?? null) {
 /* ---------- how it decided ---------- */
 
 // Mentors can see what our code did with each request, step by step, beside the machine.
-const traceSection = h('details', { class: 'trace', id: 'trace', open: true });
+// Every part of the demo panel folds away; which ones are open is remembered between visits.
+const folds = { trace: true, gps: true, route: true, say: true, settings: false, data: false, ...stored('bolo.folds', {}) };
+const foldSummary = (title) => h('summary', {}, h('h2', {}, title));
+function fold(id, title, ...body) {
+  const node = h('details', { class: 'fold', id: `fold-${id}`, open: folds[id] }, foldSummary(title), h('div', { class: 'fold-body' }, ...body));
+  node.addEventListener('toggle', () => { folds[id] = node.open; store('bolo.folds', folds); });
+  return node;
+}
+const traceSection = h('details', { class: 'fold trace', id: 'trace', open: folds.trace });
+traceSection.addEventListener('toggle', () => { folds.trace = traceSection.open; store('bolo.folds', folds); });
 const ENGINES = { sarvam: 'Sarvam speech-to-text', browser: 'Browser speech recognition', typed: 'Typed or dictated (Wispr Flow)', flow: 'Typed or dictated (Wispr Flow)', sample: 'Sample phrase (no speech)' };
 const LANGUAGE_FROM = { script: 'the script it was written in', words: 'the words used', recogniser: 'the speech recogniser', default: 'default' };
 const REPLY_ROLES = { yes: 'yes', no: 'no', upi: 'UPI', cash: 'cash', other: 'not an answer' };
@@ -658,7 +753,7 @@ function noteFare(stop, fare) {
 function drawTrace() {
   const trace = state.trace;
   if (!trace) {
-    traceSection.replaceChildren(h('summary', {}, 'How it decided'), h('p', { class: 'small' }, 'Say or tap a request to see each step our code takes.'));
+    traceSection.replaceChildren(foldSummary('How it decided'), h('p', { class: 'small' }, 'Say or tap a request to see each step our code takes.'));
     return;
   }
   const { result, meta } = trace;
@@ -671,7 +766,7 @@ function drawTrace() {
   if (result.corrected) events.push('The passenger corrected themselves: the last version was kept.');
   if (result.bigGroup) events.push('Large group: the conductor is asked to count.');
   traceSection.replaceChildren(
-    h('summary', {}, 'How it decided'),
+    foldSummary('How it decided'),
     h('ol', {},
       step('Heard',
         h('p', {}, `${ENGINES[meta.engine] ?? meta.engine}${meta.sttMs ? `, ${meta.sttMs} ms` : ''}`),
@@ -726,21 +821,21 @@ function drawPanel() {
   drawTrace();
   panel.replaceChildren(
     traceSection,
-    h('section', {}, h('h2', {}, 'Move the bus (GPS simulator)'), slider, where,
+    fold('gps', 'Move the bus (GPS simulator)', slider, where,
       h('button', { class: 'chip', type: 'button', onclick: toggleGps }, state.gps === null ? 'Use this device’s GPS' : 'Stop using device GPS')),
-    state.routes.length > 1 && h('section', {}, h('h2', {}, 'Bus route (real BMTC data)'),
+    state.routes.length > 1 && fold('route', 'Bus route (real BMTC data)',
       h('label', {}, 'Route', h('select', { onchange: (event) => switchRoute(event.target.value) },
         state.routes.map((r) => h('option', { value: r.file, selected: r.file === state.settings.route }, `${r.id} · ${r.name} · ${r.kind}`))))),
-    h('section', {}, h('h2', {}, 'No microphone? Tap what a passenger might say'),
+    fold('say', 'No microphone? Tap what a passenger might say',
       h('div', { class: 'chips' }, [...routeSamples(), ...SAMPLES].map((text) => h('button', { class: 'chip', type: 'button', onclick: () => handle(text) }, text)))),
-    h('section', {}, h('h2', {}, t('settings')),
+    fold('settings', t('settings'),
       h('p', { class: 'small' }, `Listening with: ${using}.`),
       !state.sarvam && h('p', { class: 'note' }, 'Sarvam key not set. Browser speech and the text box still work.'),
       setting('Conductor’s screen language', 'screenLang', { en: 'English', hi: 'हिन्दी', kn: 'ಕನ್ನಡ' }),
       setting('Voice input', 'engine', { auto: 'Automatic', browser: 'Browser speech', flow: 'Wispr Flow dictation', ...(state.sarvam && { sarvam: 'Sarvam' }) }),
       engine() === 'browser' && setting('Browser speech listens in', 'listenLang', { 'hi-IN': 'Hindi', 'kn-IN': 'Kannada', 'en-IN': 'English', 'ta-IN': 'Tamil', 'te-IN': 'Telugu' }),
       h('label', {}, h('input', { type: 'checkbox', checked: state.settings.mute, onchange: (event) => { state.settings.mute = event.target.checked; store('bolo.settings', state.settings); } }), ' Mute readback')),
-    h('section', {}, h('p', { class: 'small' }, state.data.note)),
+    fold('data', 'About the route data', h('p', { class: 'small' }, state.data.note)),
   );
 }
 
@@ -753,7 +848,7 @@ function toggleGps() {
   if (state.gps !== null || !navigator.geolocation) { stopGps(); return drawPanel(); }
   state.gps = navigator.geolocation.watchPosition(({ coords }) => {
     const { progress, distance } = progressFromGps(state.data.stops, { lat: coords.latitude, lng: coords.longitude });
-    if (distance > 2000) { stopGps(); drawPanel(); panel.firstElementChild.append(h('p', { class: 'note' }, 'This device is not near the demo route. Keeping the last known stop.')); return; }
+    if (distance > 2000) { stopGps(); drawPanel(); document.getElementById('fold-gps')?.querySelector('.fold-body').append(h('p', { class: 'note' }, 'This device is not near the demo route. Keeping the last known stop.')); return; }
     state.progress = progress;
     drawPanel();
     if (!state.order && !state.stopListening) home();
@@ -805,5 +900,34 @@ async function start() {
   drawPanel();
   home();
 }
+
+/* ---------- the machine's own keys and the demo panel ---------- */
+
+// OK takes the screen's main action, Cancel backs out, Talk asks by voice: the same as tapping the screen.
+document.querySelector('.keys').addEventListener('click', (event) => {
+  const key = event.target.closest('[data-hw]')?.dataset.hw;
+  if (!key || !state.data) return;
+  const find = (selector) => screen.querySelector(selector);
+  if (key === 'ok') return (find('.btn.go:not(:disabled)') ?? find('.speak'))?.click();
+  if (key === 'cancel') { const cancel = find('[data-key=cancel]'); return cancel ? cancel.click() : home(); }
+  if (key === 'talk') {
+    if (state.stopListening) return;
+    const voice = find('.btn.voice') ?? find('.speak');
+    return voice ? voice.click() : (stopsAhead().length && listen());
+  }
+  if (key === 'stops') return keypad();
+  if (key === 'log') return tripLog();
+});
+
+const panelToggle = document.getElementById('panelToggle');
+function setPanel(open) {
+  panel.hidden = !open;
+  panelToggle.setAttribute('aria-expanded', String(open));
+  panelToggle.textContent = open ? 'Hide demo panel' : 'Show demo panel';
+  state.settings.panel = open;
+  store('bolo.settings', state.settings);
+}
+panelToggle.addEventListener('click', () => setPanel(panel.hidden));
+setPanel(state.settings.panel !== false);
 
 start().catch(() => { screen.textContent = 'Could not load the route. Reload the page.'; });
