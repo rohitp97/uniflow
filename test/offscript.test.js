@@ -14,8 +14,9 @@ const tickets = [
   ['two tickets to Electronic City please', 'electronic_city', { adult: 2 }],
   ['one adult and two kids to Madiwala', 'madiwala', { adult: 1, child: 2 }],
   ['2 adults 1 child Kudlu Gate', 'kudlu_gate', { adult: 2, child: 1 }],
-  ['me and my wife to Silk Board', 'silk_board', { adult: 2 }], // was 1
-  ['mujhe aur meri biwi ko Silk Board', 'silk_board', { adult: 2 }],
+  ['me and my wife to Silk Board', 'silk_board', { adult: 1, ladies_free: 1 }], // was 1; the wife is a woman by the word, the speaker is not guessed
+  ['mujhe aur meri biwi ko Silk Board', 'silk_board', { adult: 1, ladies_free: 1 }],
+  ['me and my friend to Silk Board', 'silk_board', { adult: 2 }],
   ['family of four to Electronic City', 'electronic_city', { adult: 4 }],
   ['three people Bommanahalli', 'bommanahalli', { adult: 3 }],
   ['mujhe Silk Board tak jaana hai do log', 'silk_board', { adult: 2 }],

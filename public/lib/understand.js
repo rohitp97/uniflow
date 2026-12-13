@@ -102,6 +102,7 @@ function countPassengers(tokens, used) {
   let bareTickets = 0;
   let lastKind = null;
   let companions = 0;
+  let women = 0; // companions who are women by the word: "wife", "behen", "hendathi"
   let selfSaid = false; // "nanage", "me", "mujhe": the speaker is one of the passengers
   const unnumbered = []; // types named without a number of their own: "ladies" in "eradu ticket, ladies"
   tokens.forEach((token, i) => {
@@ -112,7 +113,7 @@ function countPassengers(tokens, used) {
       const next = tokens[i + 1] && classify(tokens[i + 1]).kind;
       if (next !== 'ticket' && next !== 'type') kind = 'filler';
     }
-    if (kind === 'companion') { companions++; return; }
+    if (kind === 'companion') { companions++; if (value === 'ladies_free') women++; return; }
     if (kind === 'self') selfSaid = true;
     if (kind === 'number' && lastKind === 'number' && TENS.has(pending) && value < 10) pending += value;
     else if (kind === 'number') pending = value;
@@ -144,9 +145,17 @@ function countPassengers(tokens, used) {
     counts[named[0]] = bareTickets;
     bareTickets = 0;
   }
+  // "Eradu ticket, nanage mattu nanna hendathige": of the count, the wife is a woman and the rest adults.
+  if (bareTickets && women && !Object.keys(counts).length) {
+    counts.ladies_free = Math.min(women, bareTickets - 1) || 0;
+    bareTickets -= counts.ladies_free;
+  }
   if (bareTickets) counts.adult = (counts.adult || 0) + bareTickets;
-  // "Me and my wife" names no number: the speaker plus each person they mention.
-  if (!Object.keys(counts).length && companions) counts.adult = companions + 1;
+  // "Me and my wife" names no number: the speaker (an adult) plus each person they mention.
+  if (!Object.keys(counts).length && companions) {
+    counts.adult = companions - women + 1;
+    if (women) counts.ladies_free = women;
+  }
   return Object.entries(counts).filter(([, count]) => count > 0).map(([type, count]) => ({ type, count: Math.min(count, MAX_GROUP) }));
 }
 

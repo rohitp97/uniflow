@@ -186,3 +186,12 @@ test('"Erd ticket kodi nanage, nanna paapuge": me and my child is one adult and 
   assert.deepEqual(said('Madiwala eradu ticket ladies ge'), [{ type: 'ladies_free', count: 2 }]);
   assert.deepEqual(said('Madiwala mujhe do ticket'), [{ type: 'adult', count: 2 }]);
 });
+
+test('"me and my wife": the wife is a woman by the word, the speaker stays an adult', () => {
+  const route = routes['KBS-3E'];
+  const said = (text) => pick(route, text).passengers;
+  assert.deepEqual(said('Madiwala nanu mattu nanna hendathi'), [{ type: 'adult', count: 1 }, { type: 'ladies_free', count: 1 }]);
+  assert.deepEqual(said('Madiwala eradu ticket nanage mattu nanna hendathige'), [{ type: 'ladies_free', count: 1 }, { type: 'adult', count: 1 }]);
+  assert.deepEqual(said('Madiwala me my wife and my father'), [{ type: 'adult', count: 2 }, { type: 'ladies_free', count: 1 }]);
+  assert.deepEqual(said('Madiwala me and my friend'), [{ type: 'adult', count: 2 }]);
+});

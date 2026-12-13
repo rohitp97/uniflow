@@ -59,7 +59,10 @@ const HAVE = 'have got ide ideyalla hai irukku iruku undi';
 const NEXT = 'next agla agle mundina mundhina mundina adutha aduthu taruvata';
 const LAST = 'last aakhri akhri antim kone koneya kadaisi chivari final';
 // "me and my wife" is two people. Words passengers use to address the conductor (anna, akka, amma) are left out.
-const COMPANIONS = 'wife husband friend friends colleague mother father mom dad brother sister biwi patni pati dost maa mummy papa bhai behen hendathi hendti ganda snehita snehitaru thamma thangi manaivi kanavan nanban bharya bharta snehitudu';
+const COMPANIONS = 'husband friend friends colleague father dad pati dost papa bhai ganda snehita snehitaru thamma kanavan nanban bharta snehitudu';
+// Companions who are women by the word itself ("my wife"): counted for the free ladies ticket, which the
+// conductor still confirms with a tap. The speaker's own gender is never guessed.
+const WOMEN_COMPANIONS = 'wife mother mom sister daughter biwi patni maa mummy behen beti hendathi hendti hendthi thangi magalu manaivi amma_ bharya bhaarya';
 const SELF = 'me i my myself main mera meri mujhe hum naanu nanna nanu nanage nange naan en enakku nenu naaku';
 
 // Function words that carry no destination but do tell us the language.
@@ -118,6 +121,7 @@ const haves = wordSet(HAVE);
 const nexts = wordSet(NEXT);
 const lasts = wordSet(LAST);
 const companions = wordSet(COMPANIONS);
+const womenCompanions = wordSet(WOMEN_COMPANIONS.replace(' amma_', ''));
 const selves = wordSet(SELF);
 
 const fillers = new Map();
@@ -139,20 +143,24 @@ export function classify(token) {
   if (questions.has(key)) return { kind: 'question' };
   if (nexts.has(key)) return { kind: 'relative', value: 'next' };
   if (lasts.has(key)) return { kind: 'relative', value: 'last' };
-  if (companions.has(key)) return { kind: 'companion' };
+  if (womenCompanions.has(key)) return { kind: 'companion', value: 'ladies_free' };
+  if (companions.has(key)) return { kind: 'companion', value: 'adult' };
   if (selves.has(key)) return { kind: 'self' };
   if (haves.has(key)) return { kind: 'have' };
   if (fillers.has(key)) return { kind: 'filler' };
   // "ladiesge", "makkalige", "seniorku": "for" glued onto a passenger or ticket word.
-  const bare = token.replace(GLUED_FOR, '');
-  if (bare !== token && bare.length >= 3) {
-    const bareKey = soundKey(bare);
+  // "hendathige" may be "hendathi" + "ge" or "hendath" + "ige": try each ending that fits.
+  for (const ending of GLUED_ENDINGS) {
+    if (!token.endsWith(ending) || token.length - ending.length < 3) continue;
+    const bareKey = soundKey(token.slice(0, -ending.length));
     if (types.has(bareKey)) return { kind: 'type', value: types.get(bareKey) };
     if (tickets.has(bareKey)) return { kind: 'ticket' };
+    if (womenCompanions.has(bareKey)) return { kind: 'companion', value: 'ladies_free' };
+    if (companions.has(bareKey)) return { kind: 'companion', value: 'adult' };
   }
   return { kind: 'word' };
 }
-const GLUED_FOR = /(ige|ge|ikke|kke|ukku|kku|ku|ki|ke)$/;
+const GLUED_ENDINGS = ['ige', 'ge', 'ikke', 'kke', 'ukku', 'kku', 'ku', 'ki', 'ke'];
 
 // English ticket words appear in every Indian language, so an Indian-language word outvotes them.
 export function wordLanguage(tokens) {
