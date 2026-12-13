@@ -451,9 +451,11 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
       nearNote(order, stop),
       order.corrected && h('p', { class: 'note' }, t('changed')),
       order.bigGroup && h('p', { class: 'note' }, t('bigGroup')),
+      // While modifying, the mic comes first: saying the change is quicker than tapping it.
+      editing && navigator.onLine && voiceButton(t('sayPassengers'), sayPassengers),
       editing ? h('div', { class: 'kpis' }, TYPES.filter((type) => type !== 'ladies_free' || scheme).map(card)) : party(),
       editing
-        ? [navigator.onLine && voiceButton(t('sayPassengers'), sayPassengers), button(t('changeStop'), () => pickStop(ticketOrder))]
+        ? button(t('changeStop'), () => pickStop(ticketOrder))
         : button(`✎ ${t('modify')}`, () => { editing = true; first = true; draw(); screen.querySelector('.kpi button')?.focus(); }, 'modify'),
       h('div', { class: 'line' }, h('span', { class: 'mid' }, t('total')), h('span', { class: 'total' }, totalNumber, h('span', { class: 'sr' }, `₹${fare.total}`))),
       !womenTapped && h('p', { class: 'note' }, t('confirmWomen')),
