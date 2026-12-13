@@ -32,7 +32,6 @@ const state = {
 const screen = document.getElementById('screen');
 const panel = document.getElementById('panel');
 const machine = document.getElementById('machine');
-const tray = document.getElementById('tray');
 
 function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -54,9 +53,7 @@ const t = (key) => label(state.settings.screenLang, key);
 const button = (text, onclick, kind = '', key = null) => h('button', { class: `btn ${kind}`, type: 'button', onclick, ...(key && { 'data-key': key }) }, text);
 // A new screen slides in once; a redraw of the same screen (a counter tap) changes in place.
 const redraw = (...children) => screen.replaceChildren(...children.flat().filter(Boolean));
-// Moving to any other screen tears off a printed ticket, so it never hangs over the next sale.
 const show = (...children) => {
-  if (!tray.dataset.keep) tray.replaceChildren();
   redraw(...children);
   screen.scrollTop = 0;
   screen.classList.remove('swap');
@@ -620,7 +617,7 @@ function paid(order, fare, paidBy, cash = null) {
   );
 }
 
-const PRINT_MS = 1400;
+const PRINT_MS = 2200;
 
 function issue(order, fare, paidBy, cash = null) {
   const number = `${state.data.route.id}-${String(state.trip.length + 1).padStart(4, '0')}`;
@@ -634,10 +631,11 @@ function issue(order, fare, paidBy, cash = null) {
   printTicket(ticket);
 }
 
-// The paper comes out of the printer at the top of the machine; the screen says what is happening meanwhile.
+// The ticket feeds out of a slot at the top of the screen, line by line, and stays there until the next sale.
+// Status and buttons change in place, so the paper is not redrawn and does not print twice.
 function printTicket(ticket, { copy = false } = {}) {
   const lang = state.settings.screenLang;
-  const paper = h('div', { class: `paper${calm() ? '' : ' feed'}` }, h('div', { class: 'ticket' },
+  const paper = h('div', { class: `paper${calm() ? '' : ' feed'}`, style: `--feed:${calm() ? 0 : PRINT_MS}ms` }, h('div', { class: 'ticket', role: 'img', 'aria-label': `Printed ticket ${ticket.number}, ₹${ticket.total}, ${ticket.paidBy}` },
     h('div', { class: 'tk-head' }, h('strong', {}, 'UNIFLOW · CITY BUS'), h('span', {}, copy ? 'DUPLICATE' : `No. ${ticket.number.slice(-4)}`)),
     h('div', {}, `Bus ${state.data.route.id}`),
     ticket.kind === 'pass'
@@ -646,26 +644,26 @@ function printTicket(ticket, { copy = false } = {}) {
         ticket.lines.map((line) => h('div', { class: 'tk-line' }, h('span', {}, `${line.count} × ${typeName(lang, line.type)}`), h('span', {}, `₹${line.amount}`)))],
     h('div', { class: 'tk-line tk-total' }, h('span', {}, `${t('total')} (${ticket.paidBy})`), h('span', {}, `₹${ticket.total}`)),
     h('div', { class: 'tk-foot' }, new Date(ticket.time).toLocaleString('en-IN'), h('br'), 'Demo ticket · no real fare charged')));
-  tray.replaceChildren(paper);
-  tray.dataset.keep = '1';
+  const status = h('p', { class: 'mid center printed' }, h('span', { class: 'pulse small-pulse', 'aria-hidden': 'true' }), t('printing'));
+  const actions = h('div', { class: 'actions' });
   machine.classList.add('printing');
-
-  show(h('div', { class: 'grow' }), h('div', { class: 'pulse' }), h('p', { class: 'mid center' }, t('printing')), h('div', { class: 'grow' }));
+  show(
+    h('div', { class: 'printout' }, h('div', { class: 'mouth', 'aria-hidden': 'true' }), h('div', { class: 'feed-window' }, paper)),
+    status,
+    h('div', { class: 'grow' }),
+    actions,
+  );
   const shown = screen.firstElementChild;
   setTimeout(() => {
     machine.classList.remove('printing');
-    if (screen.firstElementChild !== shown) { delete tray.dataset.keep; return; }
-    // The paper hangs over the top of the screen, so everything the conductor needs sits below it.
-    show(
-      h('div', { class: 'grow' }),
-      h('p', { class: 'mid center printed' }, svg(TICK), t('printed')),
-      h('p', { class: 'center' }, t('tearOff')),
-      h('div', { class: 'card small' }, `${ticket.number} · ₹${ticket.total} · ${ticket.paidBy}${ticket.change ? ` · ${t('returnChange')} ₹${ticket.change}` : ''}`),
+    if (screen.firstElementChild !== shown) return;
+    status.replaceChildren(svg(TICK), t('printed'));
+    actions.replaceChildren(
+      h('p', { class: 'small center' }, `${t('tearOff')}${ticket.change ? ` ${t('returnChange')} ₹${ticket.change}.` : ''}`),
       button(t('nextPassenger'), home, 'go'),
       button(t('reprint'), () => printTicket(ticket, { copy: true })),
     );
-    delete tray.dataset.keep;
-  }, calm() ? 200 : PRINT_MS);
+  }, calm() ? 0 : PRINT_MS);
 }
 
 function tripLog() {
@@ -714,15 +712,16 @@ function drawStrip(destination = state.order?.stopId ?? null) {
 
 // Mentors can see what our code did with each request, step by step, beside the machine.
 // Every part of the demo panel folds away; which ones are open is remembered between visits.
-const folds = { trace: true, gps: true, route: true, say: true, settings: false, data: false, ...stored('bolo.folds', {}) };
+// All closed at first: the conductor opens only the part they need.
+const folds = { trace: false, gps: false, route: false, say: false, settings: false, data: false, ...stored('bolo.folds.v2', {}) };
 const foldSummary = (title) => h('summary', {}, h('h2', {}, title));
 function fold(id, title, ...body) {
   const node = h('details', { class: 'fold', id: `fold-${id}`, open: folds[id] }, foldSummary(title), h('div', { class: 'fold-body' }, ...body));
-  node.addEventListener('toggle', () => { folds[id] = node.open; store('bolo.folds', folds); });
+  node.addEventListener('toggle', () => { folds[id] = node.open; store('bolo.folds.v2', folds); });
   return node;
 }
 const traceSection = h('details', { class: 'fold trace', id: 'trace', open: folds.trace });
-traceSection.addEventListener('toggle', () => { folds.trace = traceSection.open; store('bolo.folds', folds); });
+traceSection.addEventListener('toggle', () => { folds.trace = traceSection.open; store('bolo.folds.v2', folds); });
 const ENGINES = { sarvam: 'Sarvam speech-to-text', browser: 'Browser speech recognition', typed: 'Typed or dictated (Wispr Flow)', flow: 'Typed or dictated (Wispr Flow)', sample: 'Sample phrase (no speech)' };
 const LANGUAGE_FROM = { script: 'the script it was written in', words: 'the words used', recogniser: 'the speech recogniser', default: 'default' };
 const REPLY_ROLES = { yes: 'yes', no: 'no', upi: 'UPI', cash: 'cash', other: 'not an answer' };
