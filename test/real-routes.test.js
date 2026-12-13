@@ -145,3 +145,15 @@ test('"two tickets, for ladies" is two ladies, not two men and a lady', () => {
   assert.deepEqual(said('Madiwala eradu ticket ondu child'), [{ type: 'child', count: 1 }, { type: 'adult', count: 2 }]);
   assert.deepEqual(said('Madiwala ondu senior citizen, ondu child'), [{ type: 'senior', count: 1 }, { type: 'child', count: 1 }]);
 });
+
+test('"PES University" is the PESCE stop on KBS-3E, never Christ University', () => {
+  const r = pick(routes['KBS-3E'], 'ಇದು ಎರಡು PES University tickets ಕೊಡಿ.');
+  assert.equal(r.stopId, 'pesce_college_electronic_city');
+  assert.equal(r.via, null);
+  assert.deepEqual(r.passengers, [{ type: 'adult', count: 2 }]);
+  assert.equal(pick(routes['KBS-3E'], 'Christ University ondu ticket').via, 'Christ University');
+  // A shared generic word alone is not a match.
+  const other = pick(routes['500-D'], 'PES University ondu ticket');
+  assert.notEqual(other.status, 'ok');
+  assert.ok(!(other.options || []).some((o) => /christ/i.test(o.via || '')));
+});

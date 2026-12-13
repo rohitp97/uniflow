@@ -12,7 +12,7 @@ const CASE_ENDING = /(ige|ikke|kke|akke|ge|ku|ki)$/; // "Madiwalakke", "Majestic
 const PARTIAL = 0.7; // "silk" for "Silk Board": offered to the conductor, never issued on its own
 const MAX_GROUP = 50;
 // Words in many stop names that say nothing about which stop is meant.
-const GENERIC = new Set(['circle', 'junction', 'layout', 'cross', 'nagar', 'nagara', 'bridge', 'signal', 'colony', 'station', 'hospital', 'college', 'metro', 'stand', 'office', 'apartment', 'appartment', 'parking', 'temple', 'church', 'school', 'market', 'flyover', 'police', 'division']);
+const GENERIC = new Set(['circle', 'junction', 'layout', 'cross', 'nagar', 'nagara', 'bridge', 'signal', 'colony', 'station', 'hospital', 'college', 'metro', 'stand', 'office', 'apartment', 'appartment', 'parking', 'temple', 'church', 'school', 'market', 'flyover', 'police', 'division', 'university', 'mall', 'road', 'main', 'gate', 'bus']);
 export const BIG_GROUP = 10; // above this the conductor is asked to check the count
 
 function gazetteer(data) {
@@ -40,6 +40,15 @@ function findPlaces(tokens, data) {
       for (const entry of entries) {
         const target = entry.alias.replace(/ /g, '');
         let text = Math.max(...forms.map((form) => similarity(form, target)));
+        // "PES University" is not "Christ University": a shared generic word must not carry the match,
+        // so the distinctive words have to sound alike too.
+        const ownWords = (list) => list.filter((word) => !GENERIC.has(word)).join('');
+        const aliasWords = entry.alias.split(' ');
+        const mine = ownWords(words.map((word) => { const c = classify(word); return c.kind === 'category' ? c.value : word; }));
+        const theirs = ownWords(aliasWords);
+        if (text >= PLACE_FLOOR && mine && theirs && mine.length < phrase.length && theirs.length < target.length) {
+          text = Math.min(text, Math.max(similarity(mine, theirs), similarity(phrase, target) >= 0.95 ? 1 : 0));
+        }
         // One distinctive word of a longer name ("silk", "koramangala" in "Water Tank Koramangala") is a partial hit.
         if (size === 1 && entry.alias.includes(' ')) {
           const words = entry.alias.split(' ');

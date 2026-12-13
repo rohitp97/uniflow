@@ -56,6 +56,8 @@ CATEGORIES = {"hospital": ("hospital",), "college": ("college",), "temple": ("de
 
 NOT_A_PLACE = {"orr"}  # "(ORR)" marks the Outer Ring Road, which runs past many stops
 SPOKEN_SHORT = {"electronic city": ["e city", "ecity"]}  # what Bengaluru calls it out loud
+# Names passengers use for a stop that the GTFS name does not contain.
+SPOKEN_NAMES = {"pesce college": ["pes university", "pes college", "pes"]}
 
 def alike(old, new):
     """Do two places share a name, judged on their spoken names rather than distance alone?"""
@@ -78,6 +80,7 @@ def aliases_for(name):
         for suffix in SUFFIXES:
             if a.endswith(suffix) and len(a) - len(suffix) >= 4:
                 out.append(a[: -len(suffix)])
+    out += [extra for a in out for extra in SPOKEN_NAMES.get(a, [])]
     return list(dict.fromkeys(out))
 
 def slug(text, taken):
