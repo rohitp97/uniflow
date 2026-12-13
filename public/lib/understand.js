@@ -93,6 +93,7 @@ function countPassengers(tokens, used) {
   let bareTickets = 0;
   let lastKind = null;
   let companions = 0;
+  const unnumbered = []; // types named without a number of their own: "ladies" in "eradu ticket, ladies"
   tokens.forEach((token, i) => {
     if (used.has(i)) return;
     let { kind, value } = classify(token);
@@ -105,6 +106,7 @@ function countPassengers(tokens, used) {
     if (kind === 'number' && lastKind === 'number' && TENS.has(pending) && value < 10) pending += value;
     else if (kind === 'number') pending = value;
     else if (kind === 'type') {
+      if (pending === null) unnumbered.push(value);
       counts[value] = (counts[value] || 0) + (pending ?? 1);
       pending = null;
     } else if (kind === 'ticket') {
@@ -115,6 +117,13 @@ function countPassengers(tokens, used) {
     lastKind = kind;
   });
   if (pending !== null) bareTickets += pending;
+  // "Eradu ticket kodi, ladies ge": one type named with no number, and a bare count, are the same
+  // passengers. Two tickets for ladies, not two men and one lady.
+  const named = Object.keys(counts);
+  if (bareTickets && named.length === 1 && unnumbered.length === 1 && unnumbered[0] === named[0]) {
+    counts[named[0]] = bareTickets;
+    bareTickets = 0;
+  }
   if (bareTickets) counts.adult = (counts.adult || 0) + bareTickets;
   // "Me and my wife" names no number: the speaker plus each person they mention.
   if (!Object.keys(counts).length && companions) counts.adult = companions + 1;

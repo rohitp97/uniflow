@@ -134,3 +134,14 @@ test('Wispr Flow Kannada: "erad" is two, and "ಲೇಡೀಸ್ಗೆ" (ladies 
   // A place name that happens to end in "ge" or "ki" is not cut down to a passenger word.
   assert.equal(pick(route, 'Hebbala ondu ticket').passengers[0].type, 'adult');
 });
+
+test('"two tickets, for ladies" is two ladies, not two men and a lady', () => {
+  const route = routes['KBS-3E'];
+  const said = (text) => pick(route, text).passengers;
+  assert.deepEqual(said('ಆಡರ್. ಇದು ಸಿಲ್ಕ್ ಬೋರ್ಡ್ಗೆ ಎರಡ್ ಟಿಕೆಟ್ ಕೊಡಿ, ಲೇಡೀಸ್ಗೆ'), [{ type: 'ladies_free', count: 2 }]);
+  assert.deepEqual(said('Silk Board ge ladies ge eradu ticket'), [{ type: 'ladies_free', count: 2 }]);
+  assert.deepEqual(said('Madiwala do ticket senior'), [{ type: 'senior', count: 2 }]);
+  // Each type with its own number keeps it.
+  assert.deepEqual(said('Madiwala eradu ticket ondu child'), [{ type: 'child', count: 1 }, { type: 'adult', count: 2 }]);
+  assert.deepEqual(said('Madiwala ondu senior citizen, ondu child'), [{ type: 'senior', count: 1 }, { type: 'child', count: 1 }]);
+});
