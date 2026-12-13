@@ -359,23 +359,32 @@ function confirm(order, { silent = false, tapped = false, editing = false } = {}
     back: () => confirm({ ...order, passengers: passengers() }, { silent: true, tapped: womenTapped, editing: true }),
     onText: (text, heardLanguage, meta) => {
       const heard = understand(text, state.data, state.progress, heardLanguage);
+      const list = (items) => items.map((p) => `${p.count} × ${typeName('en', p.type)}`).join(', ') || 'none';
+      // Spoken changes in Modify join the open request's "How it decided" record, like spoken yes/no.
+      const note = (outcome) => {
+        if (!state.trace) return;
+        (state.trace.replies ??= []).push({ where: 'Modify', text, engine: meta.engine, sttMs: meta.sttMs, understood: heard.trace?.words ?? [], outcome });
+        drawTrace();
+      };
       // "Madiwala" while modifying changes only the stop; "Madiwala ondu child" also changes the child count.
       if (heard.status === 'ok' && heard.stopId) {
         const merged = { ...counts };
         if (heard.passengersSaid) for (const { type, count } of heard.passengers) merged[type === 'ladies_free' && !scheme ? 'adult' : type] = count;
         const kept = TYPES.filter((type) => merged[type]).map((type) => ({ type, count: merged[type] }));
         const women = merged.ladies_free || 0;
+        note(`Stop changed to ${stopById(heard.stopId).name.en}${heard.via ? ` (nearest to ${heard.via})` : ''}; passengers ${heard.passengersSaid ? 'now' : 'kept'}: ${list(kept)}.`);
         return confirm({ ...order, stopId: heard.stopId, via: heard.via, options: heard.options, transcript: text, language: heard.language, passengers: kept },
           { tapped: !women || (womenTapped && women <= counts.ladies_free) });
       }
-      if (!['no_match', 'empty'].includes(heard.status)) return handle(text, heardLanguage, meta);
+      if (!['no_match', 'empty'].includes(heard.status)) { note('Read as a new request.'); return handle(text, heardLanguage, meta); }
       const keep = { ...order, passengers: passengers() };
-      if (!heard.passengers.length) { confirm(keep, { silent: true, tapped: womenTapped, editing: true }); return noteOnScreen(`${t('heard')}: “${text}”. ${t('notAnswer')}`); }
+      if (!heard.passengersSaid) { note('No stop or passengers heard: nothing changed.'); confirm(keep, { silent: true, tapped: womenTapped, editing: true }); return noteOnScreen(`${t('heard')}: “${text}”. ${t('notAnswer')}`); }
       // "Ondu child" on top of two men is two men and a child: only the kinds named change.
       const merged = { ...counts };
       for (const { type, count } of heard.passengers) merged[type === 'ladies_free' && !scheme ? 'adult' : type] = count;
       const women = merged.ladies_free || 0;
       const kept = TYPES.filter((type) => merged[type]).map((type) => ({ type, count: merged[type] }));
+      note(`Changed ${list(heard.passengers)}; passengers now: ${list(kept)}.`);
       confirm({ ...order, passengers: kept }, { tapped: !women || (womenTapped && women <= counts.ladies_free), editing: true });
     },
   });
@@ -933,10 +942,12 @@ function drawTrace() {
       trace.fare && step('Fare',
         h('p', {}, `${trace.fare.source}: ${trace.fare.from} → ${trace.fare.to}`),
         h('p', {}, trace.fare.lines.map((l) => `${l.count} × ${typeName('en', l.type)} ₹${l.each}`).join(' + '), ` = ₹${trace.fare.total}`)),
-      trace.replies?.length > 0 && step('Spoken replies',
+      trace.replies?.length > 0 && step('Spoken replies and changes',
         h('ul', { class: 'cands' }, trace.replies.map((r) => h('li', {},
           `${r.where}: “${r.text}” (${ENGINES[r.engine] ?? r.engine}${r.sttMs ? `, ${r.sttMs} ms` : ''}) `,
-          h('div', { class: 'words' }, r.words.map((w) => h('span', { class: `w ${w.kind === 'other' ? 'word' : 'place'}` }, w.token, h('small', {}, REPLY_ROLES[w.kind])))),
+          r.understood
+            ? h('div', { class: 'words' }, r.understood.map((w) => h('span', { class: `w ${w.kind}` }, w.token, h('small', {}, (WORD_ROLES[w.kind] ?? (() => w.kind))(w.value)))))
+            : h('div', { class: 'words' }, r.words.map((w) => h('span', { class: `w ${w.kind === 'other' ? 'word' : 'place'}` }, w.token, h('small', {}, REPLY_ROLES[w.kind])))),
           h('p', {}, r.outcome))))),
       step('Fallbacks and AI', h('p', {}, events.length ? events.join(' ') : 'None needed.'))),
     h('p', { class: 'small' }, 'Sarvam only turns speech into text and speaks the readback. Every step after hearing runs in Uniflow’s own code, in the browser. The AI model is asked only when nothing matched, and only to suggest.'),
