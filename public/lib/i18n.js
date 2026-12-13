@@ -48,6 +48,16 @@ const ASK = {
   te: { fare: (s, n) => `${s}: ఒక్క టికెట్ ${n} రూపాయలు.`, showPass: 'దయచేసి మీ పాస్ చూపించండి.' },
 };
 
+// A landmark is not a stop: say and show which stop on this route is nearest to it.
+const NEAREST = {
+  en: { say: (p) => `Nearest stop to ${p}:`, show: (p, s, m) => `${p} is not a stop on this route. Nearest stop: ${s}${m ? `, ${m} m away` : ''}.` },
+  hi: { say: (p) => `${p} के सबसे पास का स्टॉप:`, show: (p, s, m) => `${p} इस रूट का स्टॉप नहीं है। सबसे पास का स्टॉप: ${s}${m ? `, ${m} मी दूर` : ''}।` },
+  kn: { say: (p) => `${p} ಗೆ ಹತ್ತಿರದ ನಿಲ್ದಾಣ:`, show: (p, s, m) => `${p} ಈ ಮಾರ್ಗದ ನಿಲ್ದಾಣವಲ್ಲ. ಹತ್ತಿರದ ನಿಲ್ದಾಣ: ${s}${m ? `, ${m} ಮೀ ದೂರ` : ''}.` },
+  ta: { say: (p) => `${p} க்கு அருகிலுள்ள நிறுத்தம்:`, show: (p, s, m) => `${p} இந்த வழித்தடத்தில் நிறுத்தம் இல்லை. அருகிலுள்ள நிறுத்தம்: ${s}${m ? `, ${m} மீ` : ''}.` },
+  te: { say: (p) => `${p} కి దగ్గరి స్టాప్:`, show: (p, s, m) => `${p} ఈ మార్గంలో స్టాప్ కాదు. దగ్గరి స్టాప్: ${s}${m ? `, ${m} మీ దూరం` : ''}.` },
+};
+export const nearest = (lang) => NEAREST[lang] || NEAREST.en;
+
 export const label = (lang, key) => UI[lang]?.[key] ?? MORE[lang]?.[key] ?? UI.en[key] ?? MORE.en[key];
 export const passName = (lang, type) => (PASS_NAMES[lang] || PASS_NAMES.en)[type];
 export const ask = (lang) => ASK[lang] || ASK.en;
@@ -55,7 +65,7 @@ export const typeName = (lang, type) => (TYPES[lang] || TYPES.en)[type];
 export const say = (lang) => SAY[lang] || SAY.en;
 export const stopName = (stop, lang) => stop.name[lang] || stop.name.en;
 
-export function readback(lang, stop, passengers, total) {
+export function readback(lang, stop, passengers, total, via = null) {
   const people = passengers.map((p) => `${p.count} ${typeName(lang, p.type)}`).join(', ');
-  return `${stopName(stop, lang)}, ${people}, ${total ? `${total} ${say(lang).rupees}` : say(lang).free}.`;
+  return `${via ? `${nearest(lang).say(via)} ` : ''}${stopName(stop, lang)}, ${people}, ${total ? `${total} ${say(lang).rupees}` : say(lang).free}.`;
 }

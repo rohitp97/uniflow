@@ -107,3 +107,18 @@ test('the area on the destination board means the last stop; earlier stops there
   // "e city" inside the full name "BHEL E City" is that stop, not the terminus.
   assert.equal(pick(route, 'BHEL E City ondu').stopId, 'bhel_e_city');
 });
+
+test('a landmark request names its nearest stop, on screen and out loud', async () => {
+  const { readback, nearest } = await import('../public/lib/i18n.js');
+  const route = routes['KBS-3E'];
+  const r = pick(route, 'Silk Board ge eradu ticket');
+  assert.equal(r.stopId, 'madivala');
+  assert.equal(r.via, 'Central Silk Board');
+  assert.equal(r.options[0].distance, 517);
+  const stop = route.stops.find((s) => s.id === 'madivala');
+  assert.match(readback('en', stop, r.passengers, 70, r.via), /^Nearest stop to Central Silk Board: Madivala, 2 adult, 70 rupees\.$/);
+  assert.match(readback('kn', stop, r.passengers, 70, r.via), /^Central Silk Board ಗೆ ಹತ್ತಿರದ ನಿಲ್ದಾಣ: /);
+  assert.equal(nearest('en').show('Central Silk Board', 'Madivala', 517), 'Central Silk Board is not a stop on this route. Nearest stop: Madivala, 517 m away.');
+  // A stop asked for by name has no landmark, so nothing extra is said.
+  assert.equal(pick(route, 'Madiwala ondu').via, null);
+});

@@ -1,6 +1,6 @@
 import { understand, keytermsAhead } from './lib/understand.js';
 import { boardingIndex, fareFor, progressFromGps } from './lib/route.js';
-import { label, typeName, say, stopName, readback, passName, ask, LANGUAGE_NAMES } from './lib/i18n.js';
+import { label, typeName, say, stopName, readback, passName, ask, nearest, LANGUAGE_NAMES } from './lib/i18n.js';
 import { recordRequest } from './lib/audio.js';
 import { reply } from './lib/reply.js';
 
@@ -323,7 +323,7 @@ function confirm(order, { silent = false, tapped = false } = {}) {
   const each = Object.fromEntries(fareFor(state.data, boarding(), stop, TYPES.map((type) => ({ type, count: 1 }))).lines.map((line) => [line.type, line.each]));
   if (!silent) {
     const total = fareFor(state.data, boarding(), stop, passengers()).total;
-    speak(readback(lang, stop, passengers(), total), lang, readback('en', stop, passengers(), total));
+    speak(readback(lang, stop, passengers(), total, order.via), lang, readback('en', stop, passengers(), total, order.via));
   }
 
   const card = (type) => {
@@ -387,7 +387,8 @@ function confirm(order, { silent = false, tapped = false } = {}) {
     (first ? show : redraw)(
       heardLine(order),
       h('div', { class: 'big', id: 'stop-name' }, nameFor(stop)),
-      h('div', { class: 'small' }, [lang !== state.settings.screenLang && stopName(stop, lang), order.via && `${t('near')}: ${order.via}`].filter(Boolean).join(' · ')),
+      lang !== state.settings.screenLang && h('div', { class: 'small' }, stopName(stop, lang)),
+      nearNote(order, stop),
       order.corrected && h('p', { class: 'note' }, t('changed')),
       order.bigGroup && h('p', { class: 'note' }, t('bigGroup')),
       h('div', { class: 'kpis' }, TYPES.filter((type) => type !== 'ladies_free' || scheme).map(card)),
@@ -417,6 +418,13 @@ function noteReply(where, text, meta, said, outcome) {
   drawTrace();
 }
 
+// "Silk Board" is a landmark, not a stop: say plainly which stop the ticket is for and how far it is.
+function nearNote(order, stop) {
+  if (!order.via) return null;
+  const metres = order.options?.find((o) => o.stopId === stop.id)?.distance || null;
+  return h('p', { class: 'note near' }, nearest(state.settings.screenLang).show(order.via, nameFor(stop), metres));
+}
+
 const heardLine = (order) => order.transcript && h('p', { class: 'small heard' }, `${t('heard')} (${LANGUAGE_NAMES[order.language]}): “${order.transcript}” `,
   h('button', { class: 'why', type: 'button', onclick: showTrace }, 'How it decided'));
 
@@ -434,11 +442,13 @@ function fareAnswer(order) {
   const lang = order.language;
   const each = Object.fromEntries(fareFor(state.data, boarding(), stop, TYPES.map((type) => ({ type, count: 1 }))).lines.map((line) => [line.type, line.each]));
   noteFare(stop, fareFor(state.data, boarding(), stop, [{ type: 'adult', count: 1 }]));
-  speak(ask(lang).fare(stopName(stop, lang), each.adult), lang, ask('en').fare(stop.name.en, each.adult));
+  const nearBit = (l) => (order.via ? `${nearest(l).say(order.via)} ` : '');
+  speak(nearBit(lang) + ask(lang).fare(stopName(stop, lang), each.adult), lang, nearBit('en') + ask('en').fare(stop.name.en, each.adult));
   show(
     heardLine(order),
     h('div', { class: 'small' }, t('fareTitle')),
     h('div', { class: 'big' }, nameFor(stop)),
+    nearNote(order, stop),
     h('div', { class: 'line' }, h('span', { class: 'mid' }, t('perTicket')), h('span', { class: 'total' }, `₹${each.adult}`)),
     h('div', { class: 'card small' }, `${t('half')} ₹${each.child} · ${t('senior')} ₹${each.senior}`),
     h('div', { class: 'grow' }),
@@ -619,7 +629,7 @@ function makeTicket(order, fare, paidBy, cash = null) {
   const pass = order.pass;
   const ticket = pass
     ? { number, kind: 'pass', passType: pass.type, count: pass.count, validTill: pass.validTill, from: boarding().id, total: fare.total, paidBy, byVoice: Boolean(order.transcript), time: new Date().toISOString() }
-    : { number, from: boarding().id, to: order.stopId, lines: fare.lines, total: fare.total, paidBy, byVoice: Boolean(order.transcript), time: new Date().toISOString() };
+    : { number, from: boarding().id, to: order.stopId, via: order.via ?? null, lines: fare.lines, total: fare.total, paidBy, byVoice: Boolean(order.transcript), time: new Date().toISOString() };
   return cash ? { ...ticket, ...cash } : ticket;
 }
 
@@ -638,6 +648,7 @@ function ticketNode(ticket, { copy = false } = {}) {
     ticket.kind === 'pass'
       ? [h('div', { class: 'tk-big' }, `${ticket.count} × ${passName(lang, ticket.passType)}`), h('div', {}, `${t('validTill')} ${new Date(ticket.validTill).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)]
       : [h('div', { class: 'tk-big' }, `${nameFor(stopById(ticket.from))} → ${nameFor(stopById(ticket.to))}`),
+        ticket.via && h('div', { class: 'tk-via' }, `(near ${ticket.via})`),
         ticket.lines.map((line) => h('div', { class: 'tk-line' }, h('span', {}, `${line.count} × ${typeName(lang, line.type)}`), h('span', {}, `₹${line.amount}`)))],
     h('div', { class: 'tk-line tk-total' }, h('span', {}, `${t('total')} (${ticket.paidBy})`), h('span', {}, `₹${ticket.total}`)),
     h('div', { class: 'tk-foot' }, new Date(ticket.time).toLocaleString('en-IN'), h('br'), 'Demo ticket · no real fare charged')));
