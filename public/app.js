@@ -663,8 +663,14 @@ async function printTicket(ticket, { copy = false } = {}) {
   machine.classList.add('printing');
 
   const landed = h('li', {}, ticketNode(ticket, { copy }));
-  // If an animation fails, the ticket still lands: printing must never hang on a visual.
-  if (!calm()) await flyToPile(onScreen, landed).catch(() => { document.querySelector('.flyer')?.remove(); landed.style.visibility = ''; });
+  // Printing must never hang on a visual: if the animation fails, or stalls because the page is in the
+  // background, the ticket lands anyway after a few seconds.
+  if (!calm()) {
+    const giveUp = new Promise((resolve) => setTimeout(resolve, RISE_MS + EMERGE_MS + LAND_MS + 1500));
+    await Promise.race([flyToPile(onScreen, landed), giveUp]).catch(() => {});
+    document.querySelector('.flyer')?.remove();
+    landed.style.visibility = '';
+  }
   pileList.prepend(landed);
   [...pileList.children].slice(4).forEach((old) => old.remove());
   pile.hidden = false;
